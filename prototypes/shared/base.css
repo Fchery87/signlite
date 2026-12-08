@@ -1,0 +1,644 @@
+/* Shared structural layout, interactive placement mechanics, and responsive rules.
+   Visual identity, palette, typography, elevation, and density live in each prototype's own stylesheet. */
+
+@font-face {
+  font-family: 'SignLite Caveat';
+  src: url('../../public/fonts/Caveat-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SignLite Homemade Apple';
+  src: url('../../public/fonts/HomemadeApple-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Prototype evaluation bar (clearly separated from the product UI) */
+.proto-bar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  background: #111110;
+  color: #e7e5e0;
+  border-bottom: 1px solid #2b2a27;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  flex-wrap: wrap;
+}
+
+.proto-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.proto-bar-label {
+  color: #8c8a82;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+
+.proto-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #c8c6be;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.proto-pill:hover {
+  background: #232220;
+  color: #ffffff;
+}
+
+.proto-pill.is-active {
+  background: #2c2b28;
+  border-color: #46443f;
+  color: #ffffff;
+}
+
+.proto-sep {
+  width: 1px;
+  height: 14px;
+  background: #2e2d2a;
+  margin: 0 4px;
+}
+
+/* Mobile phone frame mode for evaluating responsive design */
+body.viewport-mobile {
+  background: #1a1918 !important;
+  overflow-y: auto;
+}
+
+body.viewport-mobile .app-shell {
+  width: 390px;
+  min-height: 844px;
+  max-height: 844px;
+  margin: 20px auto 40px;
+  border-radius: 28px;
+  border: 6px solid #2d2c29;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  position: relative;
+}
+
+body.viewport-mobile .hide-on-mobile {
+  display: none !important;
+}
+
+body.viewport-mobile .show-on-mobile {
+  display: inline-flex !important;
+}
+
+body.viewport-mobile .queue-grid {
+  grid-template-columns: 1fr !important;
+}
+
+body.viewport-mobile .editor-grid {
+  grid-template-columns: 1fr !important;
+}
+
+body.viewport-mobile .editor-left-rail,
+body.viewport-mobile .editor-right-rail {
+  display: none;
+}
+
+body.viewport-mobile .editor-left-rail.mobile-open,
+body.viewport-mobile .editor-right-rail.mobile-open {
+  display: flex !important;
+  position: absolute;
+  inset: 52px 0 0 0;
+  z-index: 45;
+  width: 100% !important;
+  max-width: 100% !important;
+  border: none !important;
+}
+
+body.viewport-mobile .header-meta-hide {
+  display: none !important;
+}
+
+body.viewport-mobile .dropzone-card {
+  padding: 28px 20px !important;
+}
+
+body.viewport-mobile .batch-strip {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+}
+
+.show-on-mobile {
+  display: none !important;
+}
+
+body.viewport-mobile .show-on-mobile {
+  display: inline-flex !important;
+}
+
+body.viewport-mobile .rail-header.show-on-mobile {
+  display: flex !important;
+}
+
+body.viewport-mobile .app-header {
+  padding: 0 10px !important;
+  gap: 6px !important;
+}
+
+body.viewport-mobile .header-left,
+body.viewport-mobile .header-right {
+  gap: 5px !important;
+}
+
+body.viewport-mobile .doc-filename {
+  max-width: 96px !important;
+  font-size: 12px !important;
+}
+
+body.viewport-mobile .context-toolbar {
+  left: 10px !important;
+  right: 10px !important;
+  bottom: 10px !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: none !important;
+  justify-content: center;
+  flex-wrap: wrap !important;
+}
+
+body.viewport-mobile .pdf-stage {
+  padding: 16px 12px 120px !important;
+}
+
+/* Main application shell */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 35px);
+  min-height: 620px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Shared PDF sheet & placement mechanics */
+.pdf-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 28px 24px 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.pdf-page-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdf-page-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pdf-sheet {
+  position: relative;
+  background: #ffffff;
+  color: #1a1a18;
+  user-select: none;
+  overflow: visible;
+  transform-origin: top center;
+}
+
+.pdf-sheet-inner {
+  width: 612px;
+  height: 792px;
+  transform-origin: top left;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #1c1b18;
+  padding: 54px 58px;
+  line-height: 1.5;
+  font-size: 10.5px;
+}
+
+.pdf-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+.pdf-overlay.is-armed {
+  cursor: crosshair;
+}
+
+/* Placed interactive elements */
+.placed-el {
+  position: absolute;
+  z-index: 12;
+  cursor: grab;
+  touch-action: none;
+  transition: box-shadow 100ms ease;
+}
+
+.placed-el:active {
+  cursor: grabbing;
+}
+
+.placed-el.is-selected {
+  z-index: 25;
+}
+
+.placed-el-box {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.placed-el-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+/* Properly zoom-scaled text container: rendered at native PDF points inside a scaled wrapper! */
+.placed-text-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  overflow: hidden;
+  padding: 4px 8px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #141413;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.placed-textarea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  padding: 4px 8px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: rgba(255, 255, 255, 0.96);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #141413;
+  line-height: 1.25;
+  overflow: hidden;
+}
+
+.resize-handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  z-index: 30;
+  border-radius: 2px;
+}
+
+.resize-handle.nw { top: -5px; left: -5px; cursor: nwse-resize; }
+.resize-handle.ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.resize-handle.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+.resize-handle.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+
+/* Ghost placement preview on hover when armed */
+.armed-ghost {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px dashed currentColor;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 15;
+  border-radius: 3px;
+}
+
+/* Modal backdrop & dialog */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(16, 16, 14, 0.52);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+body.viewport-mobile .modal-backdrop {
+  position: absolute;
+}
+
+.modal-backdrop.is-open {
+  display: flex;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-panel.modal-wide {
+  max-width: 680px;
+}
+
+/* Toast container */
+.toast-stack {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+body.viewport-mobile .toast-stack {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 16px;
+}
+
+.toast-item {
+  pointer-events: auto;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  animation: toastIn 160ms ease-out;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Realistic Lease Contract Typography inside the simulated PDF pages */
+.doc-letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1.5px solid #1a1a18;
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+}
+
+.doc-brand {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #1a1a18;
+}
+
+.doc-ref {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 9px;
+  color: #6b675f;
+}
+
+.doc-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  letter-spacing: -0.01em;
+}
+
+.doc-subtitle {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 9.5px;
+  color: #55524b;
+  margin: 0 0 18px;
+}
+
+.doc-clause {
+  margin-bottom: 12px;
+}
+
+.doc-clause-h {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 4px;
+  color: #1a1a18;
+}
+
+.doc-p {
+  margin: 0 0 7px;
+  text-align: justify;
+  color: #2d2b27;
+}
+
+.doc-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 24px;
+  border: 1px solid #d9d6ce;
+  background: #faf9f6;
+  padding: 12px 14px;
+  margin: 14px 0 18px;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.doc-meta-label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6f6b63;
+  margin-bottom: 2px;
+}
+
+.doc-meta-val {
+  font-size: 10px;
+  font-weight: 600;
+  color: #1a1a18;
+}
+
+.doc-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 10px;
+}
+
+.doc-checkbox-box {
+  width: 14px;
+  height: 14px;
+  border: 1.2px solid #1a1a18;
+  flex-shrink: 0;
+}
+
+.doc-sig-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: 38px;
+  padding-top: 16px;
+}
+
+.doc-sig-block {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.doc-sig-line {
+  border-top: 1px solid #2b2926;
+  padding-top: 5px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 8.5px;
+  color: #5a5750;
+  display: flex;
+  justify-content: space-between;
+}
+
+.doc-footer {
+  position: absolute;
+  bottom: 30px;
+  left: 58px;
+  right: 58px;
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 8px;
+  color: #8a867e;
+  border-top: 1px solid #e6e3db;
+  padding-top: 8px;
+}
+
+.doc-initial-box {
+  position: absolute;
+  bottom: 54px;
+  right: 58px;
+  width: 96px;
+  border-top: 1px solid #6b675f;
+  padding-top: 4px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 8px;
+  color: #6b675f;
+  text-align: center;
+}
+
+/* Signature canvas inside DrawPad */
+.draw-canvas-wrap {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.draw-canvas-wrap::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 54px;
+  border-bottom: 1px dashed #d5d2ca;
+  pointer-events: none;
+}
+
+.draw-canvas {
+  display: block;
+  width: 100%;
+  height: 210px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Upload background removal checkerboard preview */
+.checker-bg {
+  background-image:
+    linear-gradient(45deg, #e5e4df 25%, transparent 25%),
+    linear-gradient(-45deg, #e5e4df 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e4df 75%),
+    linear-gradient(-45deg, transparent 75%, #e5e4df 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  background-color: #f7f6f3;
+}

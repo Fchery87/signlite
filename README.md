@@ -13,17 +13,24 @@ Visible signatures are not certificate-backed digital signatures. SignLite does 
 
 ## Current status
 
-- Implemented: mobile touch editing, pressure-aware pen capture, and an installable offline browser app. Phone flows are tested in Chromium and WebKit emulation. See [the mobile design](docs/plans/2026-11-02-mobile-pwa-design.md) and [acceptance evidence](docs/release-acceptance.md).
-- Browser emulation and synthetic pen input do not qualify physical phones/tablets, real styluses, or OS install UI. Browser storage can be evicted. Keep signature backups and downloaded documents.
-- Release verification and owner acceptance: `docs/release-acceptance.md`
-- Tech stack: **React + Vite + TypeScript + Tailwind + pdf.js + pdf-lib + IndexedDB + Playwright + Vitest**
+- **Workflow:** SignLite uses the **Shipwright** delivery workflow. Start at [`AGENTS.md`](AGENTS.md) for commands, conventions, boundaries, and active work.
+- **v1 baseline (shipped in repo):** Zero-network client-side PDF rendering/flattening, persistent signature library with JSON export/import, single-doc & worker-based batch ZIP signing, multi-tab IndexedDB durability, mobile touch editing, pen-pressure capture, and an installable offline PWA. See [`docs/release-acceptance.md`](docs/release-acceptance.md) for verified test evidence and explicit emulation boundaries.
+- **v2 active backlog (Atelier Paper redesign & hardening):**
+  - Design system: [`docs/design.md`](docs/design.md) (**Atelier Paper** — interactive prototype at [`prototypes/atelier-paper.html`](prototypes/atelier-paper.html), comparison hub at [`prototypes/index.html`](prototypes/index.html))
+  - Architecture decision: [`docs/adr/0004-atelier-paper-redesign-and-batch-ux.md`](docs/adr/0004-atelier-paper-redesign-and-batch-ux.md)
+  - Specification: [`docs/specs/v2-atelier-redesign-and-hardening.md`](docs/specs/v2-atelier-redesign-and-hardening.md)
+  - Tickets: [`docs/tickets/v2-atelier-redesign/`](docs/tickets/v2-atelier-redesign/) (Tickets `01`–`07`)
+- **Tech stack:** React 18 + Vite 7 + TypeScript + Tailwind CSS + Zustand + `pdfjs-dist` + `pdf-lib` + `@pdf-lib/fontkit` + `fflate` + IndexedDB (`idb`) + Vitest + Playwright
+- **Storage & qualification notes:** Browser emulation and synthetic pen input do not qualify physical phones/tablets, real styluses, or OS install UI. Browser storage can be evicted—keep signature backups and downloaded documents.
 
-See the product docs for the full plan:
+Key documentation:
 
-- `docs/prd.md`
-- `docs/product-vision.md`
-- `docs/product-roadmap.md`
-- `docs/design.md`
+- [`AGENTS.md`](AGENTS.md) — source of truth for agents, commands, boundaries, and Shipwright settings
+- [`docs/GLOSSARY.md`](docs/GLOSSARY.md) — canonical domain terminology
+- [`docs/design.md`](docs/design.md) — **Atelier Paper** design system
+- [`docs/specs/v2-atelier-redesign-and-hardening.md`](docs/specs/v2-atelier-redesign-and-hardening.md) — active v2 spec
+- [`docs/adr/`](docs/adr/) — architecture decision records (`0001`–`0004`)
+- [`docs/release-acceptance.md`](docs/release-acceptance.md) — qualification evidence & owner gates
 
 ## Implemented so far
 
@@ -59,19 +66,28 @@ Use **Install app** when your browser offers it. On iPhone/iPad, open the app in
 
 ```text
 signlite/
-├── docs/                  Product, roadmap, and design documentation
-├── public/                Static assets (fonts, favicon, copied PDF assets)
+├── AGENTS.md              Shipwright context file (commands, rules, boundaries)
+├── docs/
+│   ├── adr/               Architecture decision records (0001–0004)
+│   ├── specs/             Feature specs with testable acceptance criteria
+│   ├── tickets/           Vertically sliced Shipwright tickets
+│   ├── design.md          Atelier Paper design system specification
+│   └── GLOSSARY.md        Canonical domain vocabulary
+├── prototypes/            Interactive HTML design prototypes (Atelier Paper, etc.)
+├── public/                Static assets (fonts, favicon, icons, _headers, manifest)
+├── scripts/               Artifact verification, PWA build, deploy gate, generators
 ├── src/
-│   ├── components/        UI, editor, library, and batch features
-│   ├── db/                IndexedDB schema and facades
-│   ├── lib/               Shared helpers and strings
-│   ├── pdf/               PDF runtime, coords, flattening
-│   ├── stores/            Zustand session store
-│   └── workers/           Batch flatten worker
+│   ├── components/        UI, editor, library, queue, and batch features
+│   ├── db/                IndexedDB schema, signatures, history, local data
+│   ├── lib/               WorkSessionEditor, batch signing, lifecycle, strings
+│   ├── pdf/               PDF runtime, coords, text layout, flatten, export policy
+│   ├── pwa/               Offline service worker registration & install controls
+│   ├── stores/            Zustand session store adapter
+│   └── workers/           Resident batch flatten + ZIP worker
 ├── tests/
-│   ├── e2e/               Playwright flows
+│   ├── e2e/               Playwright flows (Chromium + WebKit mobile)
 │   └── unit/              Vitest unit tests
-└── .github/workflows/     CI and deploy workflow scaffolding
+└── .github/workflows/     CI and verified-artifact Cloudflare Pages deploy
 ```
 
 ## Getting started
@@ -157,22 +173,21 @@ Seven-day inactivity retention is best-effort cleanup while the app runs, not gu
 
 The exact verified artifact is published through Cloudflare Pages only after successful CI and production environment approval. See `docs/launch-notes.md`. Do not run a second hosting build that bypasses verification.
 
-## Known remaining work
+## Active v2 backlog & remaining owner gates
 
-The roadmap is not fully complete yet. Remaining items include parts of:
+Work is now tracked through Shipwright specs and tickets rather than the legacy v1 roadmap checklist:
 
-- manual batch timing validation
-- real-document founder validation
-- durability drill verification
-- performance budget verification
-- production deployment validation
-- 30-day daily-driver logging
-
-Track progress in:
-
-- `docs/product-roadmap.md`
-- `docs/daily-driver-log.md`
-- `docs/launch-notes.md`
+- **Engineering tickets (`docs/tickets/v2-atelier-redesign/`):**
+  - `01` — Clean up dead code, deduplicate PDF assets & worker, convert fonts to `.woff2`, index retention scans
+  - `02` — Adopt **Atelier Paper** design tokens, shell, privacy verification modal & copy hygiene
+  - `03` — Fix editor WYSIWYG zoom scaling, multiline text, custom dates & check/cross stamps
+  - `04` — Upgrade signature capture (Bézier smoothing, ink colors, upload white-background removal)
+  - `05` — Single-PDF fast path, non-blocking runtime warmup & existing digital-signature detection
+  - `06` — Variable-length batch workflow strip, Last-Page anchoring & reusable Placement Presets
+- **Owner-only release gates (`07`):**
+  - Live Cloudflare Pages deployment & header verification (`docs/launch-notes.md`)
+  - Real 10-document founder gauntlet & target-hardware timing (`docs/release-acceptance.md`)
+  - 30-day daily-driver log (`docs/daily-driver-log.md`)
 
 ## License
 

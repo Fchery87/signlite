@@ -1,5 +1,9 @@
 # PRD — SignLite
 
+> **Living spec update (2026-12-07):** This document captures SignLite's foundational v1 product requirements and architectural invariants. For the active v2 **Atelier Paper** redesign, WYSIWYG fixes, Last-Page batch anchoring, Placement Presets, asset deduplication, and Shipwright ticket backlog, see [`AGENTS.md`](../AGENTS.md), [`docs/design.md`](design.md), [`docs/adr/0004-atelier-paper-redesign-and-batch-ux.md`](adr/0004-atelier-paper-redesign-and-batch-ux.md), and [`docs/specs/v2-atelier-redesign-and-hardening.md`](specs/v2-atelier-redesign-and-hardening.md).
+>
+> **Implementation corrections vs. v1 prose below:** SignLite uses custom zero-dependency canvas Bézier capture and pointer-event placement handles (not `signature_pad` or `react-moveable`), embeds a subsetted Unicode font (`DejaVuSans`) via `@pdf-lib/fontkit` for all text/date exports, and serves PDF.js CMaps/standard fonts/worker from resident bundled modules (Ticket `01` removes the redundant `vite-plugin-static-copy` and converts script fonts in `public/fonts/` from `.ttf` to `.woff2`).
+
 ## 1. Overview
 
 ### Product Summary
