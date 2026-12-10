@@ -84,17 +84,17 @@ export function Modal({ open, title, onClose, children, mobileFullscreen = false
   if (!open) return null;
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-[#161615]/50 ${mobileFullscreen ? 'p-0 sm:p-4' : 'p-3 sm:p-4'}`} role="presentation">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-ink/50 ${mobileFullscreen ? 'p-0 sm:p-4' : 'p-3 sm:p-4'}`} role="presentation">
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`surface-card modal-panel w-full overflow-y-auto p-4 shadow-modal sm:p-6 ${mobileFullscreen ? 'mobile-fullscreen-modal sm:max-w-[480px] sm:rounded-lg' : 'max-h-[calc(100dvh-24px)] max-w-[480px] rounded-lg'}`}
+        className={`surface-card modal-panel w-full overflow-y-auto p-4 shadow-modal sm:p-6 ${mobileFullscreen ? 'mobile-fullscreen-modal sm:max-w-[540px] sm:rounded-lg' : 'max-h-[calc(100dvh-24px)] max-w-[540px] rounded-lg'}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-h1 text-ink">
+          <h2 id={titleId} className="font-display text-h1 text-ink">
             {title}
           </h2>
           <Button variant="ghost" onClick={onClose} aria-label={STRINGS.buttons.close}>

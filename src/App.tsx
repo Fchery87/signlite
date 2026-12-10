@@ -5,6 +5,7 @@ import { STRINGS } from './lib/strings';
 import { DropZone } from './components/DropZone';
 import { DocumentQueue } from './components/queue/DocumentQueue';
 import { LocalDataControls } from './components/LocalDataControls';
+import { PrivacyChip } from './components/PrivacyChip';
 import { useRuntimeReadiness } from './lib/useRuntimeReadiness';
 import { ensureRuntimeReady } from './pdf/runtime';
 import { PwaControls } from './pwa/PwaControls';
@@ -50,8 +51,8 @@ export default function App() {
   const documentSummary = view === 'editor' ? null : footerText;
   const appBrand = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-ink text-caption font-bold text-white" aria-hidden="true">S</span>
-      <p className="text-[15px] font-semibold tracking-[-0.025em] text-ink">{STRINGS.appName}</p>
+      <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-ink font-display text-caption font-semibold text-white" aria-hidden="true">S</span>
+      <p className="font-display text-[15px] font-semibold tracking-[-0.025em] text-ink">{STRINGS.appName}</p>
       {documentSummary || (lifecycle.status && lifecycle.status !== 'initializing') || lifecycle.authority === 'read-only' ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-l border-line pl-3">
           {documentSummary ? <p className="text-body text-quiet">{documentSummary}</p> : null}
@@ -82,7 +83,10 @@ export default function App() {
         {view !== 'editor' ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
             {appBrand}
-            <div className="flex shrink-0 flex-wrap items-center gap-3">{appUtilities}</div>
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+              <PrivacyChip />
+              {appUtilities}
+            </div>
           </div>
         ) : null}
         {showResume && resumeSession ? (

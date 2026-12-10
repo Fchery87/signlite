@@ -102,18 +102,18 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
   };
 
   return (
-    <Modal open={open} title={kind === 'signature' ? STRINGS.library.typeTitle : 'Type initials'} onClose={onClose}>
+    <Modal open={open} title={kind === 'signature' ? STRINGS.library.typeTitle : STRINGS.library.typeInitialsTitle} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           <Button variant={kind === 'signature' ? 'primary' : 'secondary'} onClick={() => setKind('signature')}>
-            {STRINGS.library.signatures.slice(0, -1)}
+            {STRINGS.library.kindSignature}
           </Button>
           <Button variant={kind === 'initials' ? 'primary' : 'secondary'} onClick={() => setKind('initials')}>
             {STRINGS.library.initials}
           </Button>
         </div>
         <label className="block text-sm text-ink">
-          <span className="mb-2 block font-medium">Text</span>
+          <span className="mb-2 block font-medium">{STRINGS.library.text}</span>
           <input
             value={value}
             onChange={(event) => setValue(event.target.value)}
@@ -122,7 +122,7 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
           />
         </label>
         <label className="block text-sm text-ink">
-          <span className="mb-2 block font-medium">Style</span>
+          <span className="mb-2 block font-medium">{STRINGS.library.styleLabel}</span>
           <select value={font} onChange={(event) => setFont(event.target.value)} className="focus-ring w-full rounded-xl border border-line px-3 py-2">
             {fontOptions.map((option) => (
               <option key={option.label} value={option.value}>
@@ -147,7 +147,7 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
                 </Button>
               </div>
             ) : (
-              <p className="text-sm text-quiet">Your preview shows up here.</p>
+              <p className="text-sm text-quiet">{STRINGS.library.previewPlaceholder}</p>
             )}
           </div>
         </div>

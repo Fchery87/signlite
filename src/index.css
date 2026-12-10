@@ -15,9 +15,9 @@
 }
 
 :root {
-  color: #1a1a18;
-  background: #f7f7f5;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  color: #171614;
+  background: #f6f4ef;
+  font-family: -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 }
@@ -27,8 +27,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #f7f7f5;
-  color: #1a1a18;
+  background: #f6f4ef;
+  color: #171614;
 }
 
 .mobile-fullscreen-modal {
@@ -60,7 +60,7 @@ body {
     border: 8px solid transparent;
     background-clip: padding-box;
     border-radius: 50%;
-    outline: 1px solid #6f6b60;
+    outline: 1px solid #6c685f;
     outline-offset: -8px;
     transform: translate(-35%, -35%);
   }
@@ -122,17 +122,21 @@ button {
 }
 
 ::selection {
-  background: #e8e6de;
+  background: #edf2fa;
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 focus-visible:ring-offset-mist;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-mist;
   box-shadow: 0 0 0 1px transparent;
 }
 
 @layer utilities {
+  .font-display {
+    font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  }
+
   .surface-card {
-    @apply border border-line bg-surface;
+    @apply border border-line bg-surface shadow-card;
   }
 
   .skeleton-block {
