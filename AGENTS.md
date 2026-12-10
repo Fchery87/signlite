@@ -97,3 +97,4 @@ Never do these without a human's explicit yes:
 - Never scan the `sessions` object store directly for retention cleanup (`openCursor()` deserializes every stored PDF `ArrayBuffer`); use the `by-updated-at` index with an upper-bound key range instead. (2026-12-07)
 - Native HTML5 drag-and-drop protects `dataTransfer.getData` during `dragover`; gate on `dataTransfer.types` in `dragover` and read payloads only inside `drop`. (2026-10-03)
 - Keep `prototypes` in `eslint.config.js` ignores so static HTML/JS design explorations do not break `npm run lint`. (2026-12-07)
+- CI is the only authoritative touch-webkit verdict: a local WebKit that merely launches (shimmed libs in `~/.cache/ms-playwright`) still fails layout-sensitive mobile-touch specs from missing system dependencies; CI's `playwright install --with-deps` run passed 63/63. (2026-12-10)

@@ -17,7 +17,7 @@ Eliminate duplicated static PDF assets and worker copies from `dist/`, convert b
 - [ ] Pre-v1 legacy `Placement.assetId`/`assetPngBytes` export fallbacks and unused `saveSession`/`clearSession` exports in `src/db/history.ts` are cleaned up (moving any test-only fixtures into `tests/`).
 - [ ] `listSessionCandidates` in `src/db/history.ts` queries `tx.store.index('by-updated-at').openCursor(IDBKeyRange.upperBound(cutoff, true))` instead of scanning the full `sessions` store.
 - [ ] Unhappy path handled: missing/corrupt CMap diagnostic test (`pdf-assets.spec.ts`) and retention lock-refusal tests still pass.
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --maxWorkers=2`, `npm run build`, `npm run verify:production`, and `npm run test:e2e` pass with zero duplicate asset files in `artifact-manifest.json`.
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --maxWorkers=2`, `npm run build`, `npm run verify:production`, and `npm run test:e2e` pass with zero duplicate asset files in `artifact-manifest.json`. (CI run 48466636601, 2026-12-10: 63/63 E2E incl. touch-webkit; locally verified 2026-12-09 on Node v24.22.3.)
 
 ## Notes
 
