@@ -31,21 +31,21 @@ SignLite is a zero-network, browser-only PDF signing web app and offline PWA for
 
 ## Commands
 
-> **Verification note (2026-12-07):** Commands below match `package.json` and `.github/workflows/ci.yml`, but were **not executed in this session** because the current container environment only has Node `v18.19.1`, no `npm` binary on `PATH`, and no `node_modules/` installed. Re-run and confirm them in a Node 24/26 + npm 11 environment before starting build tickets.
+> **Verification note (2026-12-09):** Commands below match `package.json` and `.github/workflows/ci.yml` and were **verified locally** on Node `v24.22.3` + npm `11.19.1` (fnm picks 24 in this repo via `.node-version` + `--use-on-cd`). Exceptions: `npm run dev` not exercised this session; `npx prettier --check .` fails on ~191 files repo-wide (pre-existing style divergence, not from recent changes); touch-webkit E2E fails locally for missing WebKit system libraries — CI installs them via `playwright install --with-deps`, where it remains to be confirmed.
 
 | Task | Command | Status |
 |---|---|---|
-| Install | `npm ci` | unverified in this session (requires Node 24/26 + npm 11) |
-| Run locally | `npm run dev` | unverified in this session |
-| Test (all unit) | `npm test -- --maxWorkers=2` | unverified in this session |
-| Test (one file) | `npx vitest run tests/unit/<file>.test.ts` | unverified in this session |
-| Test (E2E) | `npm run test:e2e` | unverified in this session (requires build + Playwright browsers) |
-| Lint | `npm run lint` | unverified in this session |
-| Format | `npx prettier --check .` | unverified in this session |
-| Type check | `npm run typecheck` | unverified in this session |
-| Build | `npm run build` | unverified in this session |
-| Verify artifact | `npm run verify:production` | unverified in this session |
-| Security audits | `npm run audit:runtime` and `npm run audit:tooling` | unverified in this session |
+| Install | `npm ci` | verified locally 2026-12-09 (Node 24.22.3 + npm 11.19.1) |
+| Run locally | `npm run dev` | not exercised this session |
+| Test (all unit) | `npm test -- --maxWorkers=2` | verified locally 2026-12-09 (403/403) |
+| Test (one file) | `npx vitest run tests/unit/<file>.test.ts` | verified locally 2026-12-09 |
+| Test (E2E) | `npm run test:e2e` | verified locally 2026-12-09 (desktop + touch Chromium; touch-webkit needs CI's system deps) |
+| Lint | `npm run lint` | verified locally 2026-12-09 |
+| Format | `npx prettier --check .` | fails repo-wide (~191 files, pre-existing divergence) |
+| Type check | `npm run typecheck` | verified locally 2026-12-09 |
+| Build | `npm run build` | verified locally 2026-12-09 |
+| Verify artifact | `npm run verify:production` | verified locally 2026-12-09 (82 KiB initial JS gzip) |
+| Security audits | `npm run audit:runtime` and `npm run audit:tooling` | verified locally 2026-12-09 (0 vulnerabilities) |
 
 ## Conventions
 
