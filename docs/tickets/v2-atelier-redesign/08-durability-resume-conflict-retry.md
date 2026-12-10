@@ -10,13 +10,13 @@ A reload that lands while the dying page still has an in-flight durability commi
 
 ## Done when
 
-- [ ] Reproduced first: `npx playwright test tests/e2e/durability.spec.ts --project=desktop-chromium --repeat-each=8` intermittently fails with `durability-status` latched to `Storage conflict.` after reload + Resume (observed 1-in-6 runs on 2026-12-08; 5/5 pass on immediate re-run, so the flake window is real but narrow).
-- [ ] When `commitSession` returns `conflict` on the first post-resume persist, the lifecycle re-runs discovery once (`loadLatestSession` / startup path) and retries the commit with the fresh storage revision, only if the re-discovered session id matches the active session id.
-- [ ] The retry is bounded to one attempt; a second conflict still latches `conflict` with the existing `CONFLICT_WARNING` (a foreign writer must never be overwritten or masked).
-- [ ] No change to `commitSession`, `MutationToken`, or the mutation-lease boundary in `src/stores/session.ts`; the fix stays inside `ActiveSessionLifecycle`.
-- [ ] Unit tests in `tests/unit/session-lifecycle.test.ts` cover: first commit conflicts → re-discovery returns same id with fresh revision → retry saves; first commit conflicts → retry also conflicts → status latches `conflict`.
-- [ ] `npx playwright test tests/e2e/durability.spec.ts --repeat-each=10 --project=desktop-chromium` passes 10/10.
-- [ ] Full unit suite and desktop-chromium + touch-chromium E2E suites pass.
+- [x] Reproduced first: `npx playwright test tests/e2e/durability.spec.ts --project=desktop-chromium --repeat-each=8` intermittently fails with `durability-status` latched to `Storage conflict.` after reload + Resume (observed 1-in-6 runs on 2026-12-08; 5/5 pass on immediate re-run, so the flake window is real but narrow).
+- [x] When `commitSession` returns `conflict` on the first post-resume persist, the lifecycle re-runs discovery once (`loadSession` on the active id) and retries the commit with the fresh storage revision, only if the re-discovered record id matches the active session id.
+- [x] The retry is bounded to one attempt per page instance (`conflictRetryUsed`, reset on `startup` and identity change); a second conflict still latches `conflict` with the existing `CONFLICT_WARNING` (a foreign writer must never be overwritten or masked).
+- [x] No change to `commitSession`, `MutationToken`, or the mutation-lease boundary in `src/stores/session.ts`; the fix stays inside `ActiveSessionLifecycle` (one new `discoverRecord` dependency, production wiring reads `loadSession`).
+- [x] Unit tests in `tests/unit/session-lifecycle.test.ts` cover: first commit conflicts → re-discovery returns same id with fresh revision → retry saves; first commit conflicts → retry also conflicts → status latches `conflict`; record disappeared → latch without retry.
+- [x] `npx playwright test tests/e2e/durability.spec.ts --repeat-each=10 --project=desktop-chromium` passes 10/10.
+- [x] Full unit suite and desktop-chromium + touch-chromium E2E suites pass.
 
 ## Notes
 

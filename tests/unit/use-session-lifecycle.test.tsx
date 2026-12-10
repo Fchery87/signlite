@@ -54,6 +54,7 @@ function realLifecycle(options: { startup?: () => Promise<StartupResult>; commit
     commit: commit as never,
     deleteRecord: vi.fn(async () => 'deleted' as const),
     acquireOwnership: vi.fn(async () => ({ status: 'owned' as const, release: async () => undefined })),
+    discoverRecord: vi.fn(async () => null),
     storage: null,
     schedule: (callback) => {
       const id = next;
@@ -141,6 +142,7 @@ describe('useSessionLifecycle', () => {
       commit,
       deleteRecord: vi.fn(async () => 'deleted' as const),
       acquireOwnership: vi.fn(async () => ({ status: 'owned' as const, release: async () => undefined })),
+      discoverRecord: vi.fn(async () => null),
       storage: null,
       schedule: (callback) => {
         const id = next;
