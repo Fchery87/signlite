@@ -63,7 +63,6 @@ describe('runFlattenJob', () => {
     const request: FlattenWorkerRequest = {
       kind: 'flatten',
       docs: [goodDocument, duplicateNameDocument, brokenDocument],
-      assets: {},
       zip: true,
       dateFormat: 'yyyy-MM-dd'
     };
@@ -94,7 +93,6 @@ describe('runFlattenJob', () => {
     const request: FlattenWorkerRequest = {
       kind: 'flatten',
       docs: [brokenDocument],
-      assets: {},
       zip: true,
       dateFormat: 'yyyy-MM-dd'
     };

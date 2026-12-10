@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
-import { readFile } from 'node:fs/promises';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { EMBEDDED_PRIMARY_FONT } from '../../../src/pdf/generated/embeddedFontData';
 
 /** A self-contained Type0 font with a predefined Shift-JIS CMap. ASCII A/B/C
  * map to Adobe-Japan1 CIDs 264/265/266, then to embedded font glyphs. No installed
@@ -9,7 +9,9 @@ import fontkit from '@pdf-lib/fontkit';
 export async function createCMapPdf(cmapName = '90ms-RKSJ-H'): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const font = await pdf.embedFont(await readFile('public/fonts/Caveat-Regular.ttf'));
+  // The export font is a real TTF: a WOFF2 fixture makes pdf.js warn about an
+  // undetectable font file type, which would mask genuine font diagnostics.
+  const font = await pdf.embedFont(Buffer.from(EMBEDDED_PRIMARY_FONT.base64, 'base64'));
   const encoded = font.encodeText('ABC').asString();
   await font.embed();
   const fontDict = pdf.context.lookup(font.ref, PDFDict);

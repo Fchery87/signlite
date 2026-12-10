@@ -187,8 +187,8 @@ export function bufferToObjectUrl(buffer: ArrayBuffer): string {
  *  failed on a transient network error is stuck in `error` status and a plain
  *  re-check never recovers it, so a fresh FontFace must be added. */
 const BUNDLED_FONTS: Array<{ family: string; url: string }> = [
-  { family: 'SignLite Caveat', url: '/fonts/Caveat-Regular.ttf' },
-  { family: 'SignLite Homemade Apple', url: '/fonts/HomemadeApple-Regular.ttf' }
+  { family: 'SignLite Caveat', url: '/fonts/Caveat-Regular.woff2' },
+  { family: 'SignLite Homemade Apple', url: '/fonts/HomemadeApple-Regular.woff2' }
 ];
 const fontRecovery = new Map<string, Promise<boolean>>();
 

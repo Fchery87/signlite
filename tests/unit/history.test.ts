@@ -1,4 +1,4 @@
-import { clearSession, commitSession, deleteIfUnchanged, deleteIfExpired, listSessionCandidates, isUsingMemoryHistory, loadLatestSession, loadSession, resetHistoryFallbackForTests, saveSession } from '../../src/db/history';
+import { commitSession, deleteIfUnchanged, deleteIfExpired, listSessionCandidates, isUsingMemoryHistory, loadLatestSession, loadSession, resetHistoryFallbackForTests } from '../../src/db/history';
 import { openSignliteDb, type WorkSession } from '../../src/db/schema';
 
 function serializeSession(session: WorkSession | null) {
@@ -25,7 +25,8 @@ describe('history session persistence', () => {
   afterEach(async () => {
     const latest = await loadLatestSession();
     if (latest.status === 'found') {
-      await clearSession(latest.session.id);
+      const db = await openSignliteDb();
+      await db.delete('sessions', latest.session.id);
     }
   });
 
@@ -109,29 +110,29 @@ describe('history session persistence', () => {
       ]
     };
 
-    expect(await saveSession(session)).toBe('persistent');
+    expect(await commitSession(session, { mode: 'create' })).toEqual({ status: 'saved', storageRevision: 1 });
 
     const restored = await loadLatestSession();
     expect(restored.status).toBe('found');
-    expect(serializeSession(restored.status === 'found' ? restored.session : null)).toEqual(serializeSession(session));
+    expect(serializeSession(restored.status === 'found' ? restored.session : null)).toEqual(
+      serializeSession({ ...session, storageRevision: 1 })
+    );
   });
 
   it('falls back to memory on quota and retries durable storage on a later save', async () => {
-    const db = await openSignliteDb();
-    const originalPut = db.put.bind(db);
-    const put = vi.spyOn(db, 'put').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
     const session: WorkSession = {
       id: 'memory-session', createdAt: 1, updatedAt: 2, templatePlacements: [],
       documents: [{ docId: 'doc', fileName: 'local.pdf', pdfBytes: new ArrayBuffer(1), pageCount: 1,
         pageSizes: [{ w: 10, h: 10 }], placements: [], status: 'pending' }]
     };
-    expect(await saveSession(session)).toBe('memory');
+    expect(await commitSession(session, { mode: 'create' })).toEqual({ status: 'memory-only', storageRevision: 1 });
     const latest = await loadLatestSession();
     expect(latest.status).toBe('found');
     if (latest.status === 'found') expect(latest.session.id).toBe('memory-session');
     expect(isUsingMemoryHistory()).toBe(true);
-    put.mockImplementation(originalPut);
-    expect(await saveSession({ ...session, updatedAt: 3 })).toBe('persistent');
+    put.mockRestore();
+    expect(await commitSession({ ...session, updatedAt: 3 }, { mode: 'create' })).toEqual({ status: 'saved', storageRevision: 1 });
     expect(isUsingMemoryHistory()).toBe(false);
     const reloaded = await loadLatestSession();
     expect(reloaded.status).toBe('found');
@@ -140,13 +141,12 @@ describe('history session persistence', () => {
   });
 
   it('propagates non-quota put failures', async () => {
-    const db = await openSignliteDb();
-    const put = vi.spyOn(db, 'put').mockRejectedValueOnce(new Error('disk failure'));
-    await expect(saveSession({
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockRejectedValueOnce(new Error('disk failure'));
+    await expect(commitSession({
       id: 'failed', createdAt: 1, updatedAt: 2, templatePlacements: [],
       documents: [{ docId: 'doc', fileName: 'local.pdf', pdfBytes: new ArrayBuffer(1), pageCount: 1,
         pageSizes: [{ w: 10, h: 10 }], placements: [], status: 'pending' }]
-    })).rejects.toThrow('disk failure');
+    }, { mode: 'create' })).rejects.toThrow('disk failure');
     put.mockRestore();
   });
 });
@@ -168,6 +168,24 @@ const guardSession = (id: string, value: string): WorkSession => ({
 });
 
 describe('guarded session repository', () => {
+  it('discovers retention candidates through the by-updated-at index with an exclusive cutoff', async () => {
+    await commitSession({ ...guardSession('expired-a', 'A'), updatedAt: 5 }, { mode: 'create' });
+    await commitSession({ ...guardSession('expired-b', 'B'), updatedAt: 10 }, { mode: 'create' });
+    await commitSession({ ...guardSession('fresh', 'F'), updatedAt: 20 }, { mode: 'create' });
+
+    const cursorSpy = vi.spyOn(IDBIndex.prototype, 'openCursor');
+    try {
+      const candidates = await listSessionCandidates(15, 2);
+      expect(candidates.map((entry) => entry.id)).toEqual(['expired-a', 'expired-b']);
+      expect(cursorSpy).toHaveBeenCalledTimes(1);
+      const range = cursorSpy.mock.calls[0]?.[0] as IDBKeyRange;
+      expect(range.upper).toBe(15);
+      expect(range.upperOpen).toBe(true);
+    } finally {
+      cursorSpy.mockRestore();
+    }
+  });
+
   it('retains records updated after retention discovery', async () => {
     await commitSession({ ...guardSession('retention-race', 'old'), updatedAt: 1 }, { mode: 'create' });
     const candidates = await listSessionCandidates(10);

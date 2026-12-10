@@ -1,228 +1,176 @@
 ---
-version: current
-updated: 2026-11-02
-name: SignLite
-description: Queue-first PDF signing with warm paper, near-black actions, a prominent saved signature, and click-to-place editing.
+version: 2.0-atelier-paper
+updated: 2026-12-07
+name: SignLite — Atelier Paper
+description: Warm archival stationery design system with editorial serif headlines, crisp white document sheets, charcoal-iron actions, and fountain-pen cobalt strictly reserved for active selection and signature ink.
+referencePrototype: ../prototypes/atelier-paper.html
 implementation:
   tokens: ../tailwind.config.ts
   globalStyles: ../src/index.css
   theme: light
 colors:
-  background: "#F7F7F5"
+  background: "#F6F4EF"
   surface: "#FFFFFF"
-  surface-sunken: "#EFEFED"
-  on-surface: "#1A1A18"
-  on-surface-muted: "#6E6E69"
-  border: "#E2E2DF"
-  primary: "#1A1A18"
+  surface-alt: "#FAF8F4"
+  surface-sunken: "#E9E5DB"
+  on-surface: "#171614"
+  on-surface-muted: "#6C685F"
+  border: "#E0DCD2"
+  border-strong: "#C9C3B6"
+  primary: "#171614"
   on-primary: "#FFFFFF"
   primary-hover: "#000000"
-  accent-subtle: "#EFEEE8"
-  success: "#1F7A45"
-  warning: "#8F6400"
-  error: "#B3261E"
+  accent: "#1B438A"
+  accent-subtle: "#EDF2FA"
+  success: "#1C6B42"
+  success-subtle: "#EBF5EF"
+  warning: "#8E5B08"
+  warning-subtle: "#FBF4E4"
+  error: "#B22B22"
+  error-subtle: "#FCEEEB"
+signatureInks:
+  charcoal: "#141413"
+  fountain-blue: "#1B438A"
+  archival-navy: "#0F2544"
 typography:
-  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
-  display: { fontSize: 24px, fontWeight: 600, lineHeight: 1.25, letterSpacing: -0.01em }
-  h1: { fontSize: 18px, fontWeight: 600, lineHeight: 1.3, letterSpacing: -0.01em }
-  h2: { fontSize: 15px, fontWeight: 600, lineHeight: 1.4 }
-  body: { fontSize: 13px, lineHeight: 1.5 }
-  caption: { fontSize: 11px, lineHeight: 1.45, letterSpacing: 0.01em }
+  sans: "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif"
+  serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif"
+  mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+  display: { fontFamily: serif, fontSize: 36px, fontWeight: 600, lineHeight: 1.15, letterSpacing: -0.02em }
+  h1: { fontFamily: serif, fontSize: 24px, fontWeight: 600, lineHeight: 1.2, letterSpacing: -0.015em }
+  h2: { fontFamily: sans, fontSize: 15px, fontWeight: 600, lineHeight: 1.4 }
+  body: { fontFamily: sans, fontSize: 13px, lineHeight: 1.5 }
+  caption: { fontFamily: sans, fontSize: 11.5px, lineHeight: 1.45, letterSpacing: 0.01em }
+  kicker: { fontFamily: sans, fontSize: 10.5px, fontWeight: 600, letterSpacing: 0.06em, textTransform: uppercase }
 rounded:
-  sm: 4px
-  md: 6px
-  lg: 10px
+  sm: 5px
+  md: 8px
+  lg: 12px
+  pill: 999px
 spacing:
   base: 4px
-  common: [4px, 8px, 12px, 16px, 24px, 32px, 48px]
+  common: [4px, 8px, 12px, 16px, 20px, 24px, 32px, 40px]
 components:
+  header:
+    height: 54px
   button:
-    variants: [primary, secondary, ghost]
-    minHeight: 32px
+    variants: [primary, secondary, ghost, danger]
+    sizes: { xs: 26px, sm: 32px, lg: 42px }
     coarsePointerMinHeight: 44px
-    padding: 6px 12px
   queue:
-    maxWidth: 1400px
-    desktopSignatureColumn: 296px
-    desktopBreakpoint: 1280px
+    maxWidth: 1360px
+    desktopRightRail: 316px
+    desktopBreakpoint: 1080px
   signature-preview:
-    minHeight: 92px
-    maxImageHeight: 56px
+    height: 96px
+    maxImageHeight: 68px
+    background: "#FCFBF8"
   editor:
-    desktopColumns: "184px minmax(0,1fr) 288px"
-    desktopBreakpoint: 1280px
+    desktopColumns: "196px minmax(0,1fr) 292px"
+    desktopBreakpoint: 1080px
   modal:
-    maxWidth: 480px
-    padding: "16px, 24px at 640px and above"
-    fullscreen: "Opt-in below 640px, safe-area aware"
+    maxWidth: 540px
+    wideMaxWidth: 680px
   placement-handle:
-    visibleSize: 8px
+    visibleSize: 9px
     coarsePointerTarget: 28px
 shadows:
-  page: "0 1px 3px rgba(0,0,0,0.10)"
-  modal: "0 8px 24px rgba(0,0,0,0.14)"
-  panel: "0 1px 3px rgba(0,0,0,0.08)"
+  card: "0 1px 2px rgba(23, 22, 20, 0.04)"
+  page: "0 2px 6px rgba(23, 22, 20, 0.08), 0 14px 32px rgba(23, 22, 20, 0.08)"
+  modal: "0 10px 28px rgba(23, 22, 20, 0.16)"
 ---
 
-# SignLite design system
+# SignLite Design System — Atelier Paper
 
-Current reference for the chosen design and the implementation as of 2026-11-02. The canonical filename is `docs/design.md`. This replaces the original blue-accent, desktop-only reference. [design.html](design.html) is a historical visual preview, not a current specification.
+Canonical visual and UX specification for SignLite v2. Supersedes the 2026-11-02 monochrome-only spec and the removed `docs/design.html` preview. Interactive visual reference: [prototypes/atelier-paper.html](../prototypes/atelier-paper.html) (and comparison gallery in [prototypes/index.html](../prototypes/index.html)).
 
-## Chosen design
+## 1. Visual Direction & Principles
 
-| Source | Adopted direction | Current implementation |
-| --- | --- | --- |
-| Prototype B | Batch board as the main workspace | Dense document queue, row selection, filters, filename search, reordering, bulk signature application, and downloads. |
-| Prototype A | Warm paper and quiet monochrome controls | Paper `#F7F7F5`, dark ink `#1A1A18`, near-black primary actions, restrained borders, and warm selection fills. |
-| Prototype A | Prominent saved-signature card | A dedicated signature dock with a large preview, creation controls, and a chooser for other saved assets. |
-| Prototype C | Click-to-place signing screen | A separate document editor with an armed signature, a page-level click or tap target, and direct placement adjustment. |
+**Atelier Paper** models SignLite after archival legal stationery and tactile Swiss instruments—never generic SaaS templates, neon gradients, or decorative chrome.
 
-The result is one responsive product. The batch board manages the work. The editor handles precise signing. Saved signatures stay visible rather than disappearing into a settings menu. There are no duplicate batch or template panels in the editor.
+1. **Paper is the hero.** White PDF sheets (`#FFFFFF`) sit in a recessed warm-linen drafting well (`#E9E5DB`) with a physical soft drop shadow (`shadow-page`), making every document feel crisp and immediately legible.
+2. **Quiet monochrome chrome, intentional fountain-pen accent.** Primary buttons and typography remain deep charcoal-iron (`#171614`) on warm cotton paper (`#F6F4EF`). **Archival fountain-pen cobalt (`#1B438A`)** is reserved strictly for active selection states, armed-tool focus, interactive links, and optional blue signature ink—never for loud marketing banners.
+3. **Editorial gravitas paired with utilitarian density.** Display titles, brand wordmark, and modal headings use a crisp system editorial serif (`Iowan Old Style` / `Palatino Linotype` / `Georgia`—zero external web-font requests), while tables, controls, and tool rails stay tight, tabular, and scannable in system sans + monospace.
+4. **Anti-slop rule.** No purple/violet accents, no glassmorphism, no animated hero gimmicks, no exclamation-mark copy, no raw off-palette Tailwind utilities (`text-slate-*`, etc.).
 
-## Visual direction and palette
+## 2. Color Tokens
 
-The interface uses warm-neutral chrome, near-black actions, and white document pages. The PDF and the signature preview have priority over decoration. Borders, spacing, and text weight establish hierarchy. Primary actions do not use cobalt.
+| Design Role | Tailwind Token | Hex | Usage |
+| :--- | :--- | :--- | :--- |
+| App background | `mist` | `#F6F4EF` | Warm cotton paper app backdrop |
+| Elevated surface | `surface` | `#FFFFFF` | Cards, panels, header, modals, PDF sheets |
+| Subtle surface | `surface-alt` | `#FAF8F4` | Table headers, modal footers, preset tiles, secondary wells |
+| Canvas well | `sunken` | `#E9E5DB` | Recessed linen drafting backdrop behind PDF pages |
+| Primary ink | `ink` | `#171614` | Primary text, primary button background, brand mark |
+| Muted ink | `quiet` | `#6C685F` | Metadata, helper copy, table headers, secondary labels |
+| Hairline border | `line` | `#E0DCD2` | Card borders, dividers, table rules |
+| Strong border | `line-strong` | `#C9C3B6` | Input borders, dashed dropzone outline, secondary buttons |
+| Focus / ink accent | `accent` | `#1B438A` | Active selection outlines, resize handles, armed state, active thumbnails, links |
+| Accent tint | `accent-subtle` | `#EDF2FA` | Selected table rows, active tool/thumbnail backgrounds, armed banner |
+| Success | `success` / `success-subtle` | `#1C6B42` / `#EBF5EF` | Signed badges, zero-network status dot, compatible batch rows |
+| Warning | `warning` / `warning-subtle` | `#8E5B08` / `#FBF4E4` | Needs-review status, existing digital-signature alerts |
+| Danger | `danger` / `danger-subtle` | `#B22B22` / `#FCEEEB` | Destructive actions, errors, delete controls |
 
-| Design name | Tailwind token | Value | Use |
-| --- | --- | --- | --- |
-| Background | `mist` | `#F7F7F5` | App background and quiet secondary fills. |
-| Surface | `surface` | `#FFFFFF` | Queue, signature card, panels, dialogs, and white paper. |
-| Sunken surface | `sunken` | `#EFEFED` | Canvas well, segmented controls, and muted states. |
-| Ink | `ink` | `#1A1A18` | Main text and interaction outlines. |
-| Primary | `accent` | `#1A1A18` | Main action background. The token name does not imply blue. |
-| Primary text | `white` | `#FFFFFF` | Text on near-black actions. |
-| Primary hover | `black` | `#000000` | Hover on primary actions. |
-| Muted text | `quiet` | `#6E6E69` | Metadata and supporting copy. |
-| Border | `line` | `#E2E2DF` | Table rules, control borders, and panel edges. |
-| Selection fill | `accent-subtle` | `#EFEEE8` | Selected rows, selected signature cards, and armed-placement guidance. |
-| Success | `success` | `#1F7A45` | Signed state and success messages. |
-| Warning | `warning` | `#8F6400` | Needs-review state and replacement warnings. |
-| Error | `danger` | `#B3261E` | Errors and destructive-action labels. |
+### Signature Ink Swatches (User Content)
+Draw and Type capture pads offer three archival ink presets rendered directly into transparent signature PNGs:
+- **Charcoal:** `#141413`
+- **Fountain Blue:** `#1B438A` (default—distinguishes signed copies from black-and-white originals)
+- **Archival Navy:** `#0F2544`
 
-The chosen colorway is black, cream, and quiet neutrals. A blue signature image is user content, not a blue button or status system. The current queue uses green for Signed, amber for Needs review, and red for Error, always with a text label. Blue status styling from an earlier prototype is not part of the canonical palette.
+## 3. Typography, Spacing & Elevation
 
-Light mode is implemented. The old dark counterparts and stronger-border token were proposals, not shipped theme controls, and are not current tokens. Selected placements use the warm `accent-subtle` halo. The drawing raster's `#111827` ink remains a local implementation exception, not permission to introduce a cobalt brand accent. Uploaded signature pixels retain their original colors.
+- **Zero external font fetches.** UI typography relies solely on high-craft native font stacks (`--font-serif`, `--font-sans`, `--font-mono`). Signature script fonts (`Caveat`, `Homemade Apple`) are bundled locally in `public/fonts/` (target `.woff2` format) and used exclusively for typed signatures.
+- **Hierarchy:**
+  - `display` (36px / 600 / serif): Drop Zone headline.
+  - `h1` (24px / 600 / serif): Queue title, modal headers (20px).
+  - `h2` (15px / 600 / sans): Panel titles, document filenames.
+  - `body` (13px / 400–500 / sans): Table cells, controls, working copy.
+  - `caption` (11.5px / 400–500 / sans): Badges, helper text, page captions.
+  - `kicker` (10.5px / 600 / uppercase / `+0.06em`): Rail section headers and card eyebrows.
+  - `mono` (11–11.5px / monospace): Page counts, storage sizes, keyboard shortcut keycaps (`kbd`).
+- **Radii:** `5px` (`sm` buttons, inputs, pills), `8px` (`md` panels, cards), `12px` (`lg` drop zone, modals, floating toolbars), `999px` (status pills & privacy verification chip).
+- **Elevation:** Flat 1px hairline borders for stationary panels (`shadow-card`), physical soft elevation for PDF sheets (`shadow-page`), and deeper elevation only for floating toolbars, selection bars, toasts, and modals (`shadow-modal`).
 
-## Typography, spacing, and shape
+## 4. Screen & Flow Specifications
 
-The UI font stack starts with Inter and falls back to the system sans-serif stack. The current app does not bundle an Inter font file or fetch one from a CDN. The locally shipped Caveat and Homemade Apple fonts are signature fonts, not UI fonts. This distinction matters when comparing screenshots across machines.
+### Global Header (54px)
+- **Drop Zone / Queue:** Brand mark (`S` serif tile + `SignLite` serif wordmark) + optional session count & `Saved.` durability status on the left; clickable **`0 network requests · Offline ready`** privacy audit pill, **Local data**, and **`?`** shortcuts on the right.
+- **Editor:** `← Documents` | truncated filename + page count + inline `Digital sig` warning (when `/Sig` detected) + `Saved.` | centered `Fit / Width / 100% / 150%` segmented zoom + Undo/Redo | `Copy to N docs` (when session has ≥2 docs) + `?` + primary **Download PDF**.
 
-| Role | Size | Weight | Line height | Use |
-| --- | --- | --- | --- | --- |
-| Display | 24px | 600 | 1.25 | Queue title and major empty-state prompts. |
-| H1 | 18px | 600 | 1.3 | Document and dialog titles. |
-| H2 | 15px | 600 | 1.4 | Panel and signature-card headings. |
-| Body | 13px | 400, or 500 for emphasis | 1.5 | Controls, filenames, and working copy. |
-| Caption | 11px | 400, or 500 for emphasis | 1.45 | Status labels and metadata. |
+### Screen 1: Drop Zone (Intake Home)
+- **Resumable session bar** docked beneath the header when a prior Work Session exists (`Resume session` / `Start fresh`).
+- **Non-blocking drop card:** Dashed warm-stone frame (`#C9C3B6`, shifts to `#1B438A` on drag-over) with clear single-vs-batch routing behavior:
+  - Dropping **1 PDF** routes directly to the **Editor** (fast path).
+  - Dropping **2+ PDFs** routes to the **Batch Document Queue**.
+  - Drops accepted immediately while the PDF runtime warms in the background (no artificial lockout).
+- **Two-column Home Dock below drop card:**
+  - **Saved Signature Library card:** Shows the active signature on a warm paper well (`#FCFBF8`) with Draw / Type / Upload buttons and backup status link.
+  - **Reusable Placement Presets card:** Lists saved recurring layouts (e.g., *Residential Lease Renewal*) for one-click reuse.
 
-Display and H1 use `-0.01em` tracking. Captions use `0.01em`. The system monospace stack is available for technical text and keyboard notation, but filenames do not have to be monospaced. On coarse pointers, form controls have a 16px font-size rule to reduce phone input zoom.
+### Screen 2: Batch Document Queue
+- **Promoted 2-Step Batch Workflow Strip** (bordered left in `#1B438A`):
+  - Shows explicit progress (`1. Place elements on one doc → 2. Copy placements to stack (supports Last Page anchor) → 3. Download signed ZIP`) with a primary CTA button (`Copy layout from <source> to all`) instead of burying template copying inside an overflow menu.
+- **Main Queue Table** (`1fr` beside `316px` right rail on ≥1080px):
+  - Filters (`All`, `Placed`, `Review`, `Signed`) with counts + filename search.
+  - Rows show checkbox, reorder handle, clickable filename, metadata + inline **`Existing digital signature`** warning tag where detected, tabular page count (`3p`, `4p`, `5p`), status pill, and direct `Copy to all` + `Sign / Edit / Review` actions.
+- **Right Rail (`316px`):** Active Signature Card (Draw / Type / Upload / Switch), Saved Placement Presets Card (`Apply`), and compact Local-Only Guarantee disclosure.
+- **Floating Dark Selection Bar:** Appears when ≥1 rows are checked: selected count, Apply Preset, Download Selected ZIP, Clear.
 
-Spacing follows a 4px base with common gaps of 8, 12, 16, 24, and 32px. Not every dimension is a multiple of four: borders, icons, typography, and compact table controls have their own measurements. Shared corner radii are 4px, 6px, and 10px. Main panels and the queue are square-edged. Status dots are round. Drawing containers can use larger rounding, so the old rule that only modals may have rounded corners does not describe the implementation.
+### Screen 3: WYSIWYG Document Editor
+- **Three-column desktop layout (`196px | minmax(0, 1fr) | 292px`):**
+  - **Left Rail:** Compact paper-style **Page Thumbnails** (highlighting active page in `#1B438A` with placement count pill and `Last` tag) + **Placed Elements** list showing each element's Page Anchor (`Last p` or `P1`).
+  - **Center Drafting Stage (`#E9E5DB`):** Multi-page white PDF sheets with click-to-place armed mode, 4-corner resize handles, drag-to-move, arrow-key nudge, and **true zoom-scaled text rendering** (text, dates, padding, and inline `<textarea>` scale proportionally with `scale`).
+  - **Floating Contextual Element Toolbar** (single-row pill centered at bottom on desktop; full-width wrapped dock on mobile): Element badge, `Edit multiline` (text) or native `<input type="date">` + `Format` cycle (date) + font-size input, **`Anchor: Last page ↔ Page N`** toggle, `Every page`, `Duplicate`, and `Delete`.
+  - **Right Rail:** Signatures (with `+ Draw`, `Type`, `Img`), Initials, **Form Fields & Stamps** (`Date`, `Text`, `Check ✓`, `Cross ✕`), **Batch & Presets** (`Copy placements to all`, `Save layout as reusable preset`), and library backup footer.
 
-## Main workspace: B's batch board
+### Modals
+- **Draw Signature Modal:** Signature/Initials segmented toggle, 3 ink color swatches (Charcoal / Fountain Blue / Archival Navy), Fine/Medium/Bold stroke weight, smooth quadratic Bézier HTML5 canvas with subtle dashed baseline guide, Undo stroke / Clear / Save.
+- **Type Signature Modal:** Signature/Initials toggle, ink color swatches, name input, live local-font style cards (`Caveat`, `Homemade Apple`), Save.
+- **Upload Signature Modal:** Signature/Initials toggle, **Remove white paper background** checkbox + live sensitivity slider over a transparency checkerboard, metadata-stripping canvas re-encode.
+- **Copy Placements Across Batch Modal (`680px`):** Prominent **Page anchoring toggle (`Anchor to Last Page` vs `Exact Page #`)** with live per-document compatibility preview showing exact target pages across variable-length stacks.
+- **Local Data & Backups / Zero-Network Verification / Keyboard Shortcuts Modals:** Crisp 2×2 tabular metric cards, JSON backup export/import, guarded history/full clear, and shortcut keycap reference.
 
-The [document queue](../src/components/queue/DocumentQueue.tsx) is the main working screen after intake. At 1280px and above, a board of up to 1400px has a flexible queue and a 296px signature column. Below that breakpoint, the signature dock follows the queue in a single column.
-
-The queue contains:
-
-- A document count, review count, **Add PDFs**, and **Download all**.
-- **All**, **Needs review**, and **Signed** filters with counts, plus filename search.
-- Selection checkboxes and a select-all control that acts on the visible rows. Changing a filter does not silently clear an existing selection.
-- Dense rows with reordering, a truncated filename, page count where space permits, labelled status, and document actions.
-- Drag reordering plus keyboard and touch alternatives. Page counts and some inline row actions hide on narrow screens. The row action menu remains available.
-- A floating, near-black selection bar with the selected count, **Apply signature**, **Download selected**, and deselection.
-
-**Apply signature** previews the target count and warns about replacements, review state, and changes to previously signed output before confirmation. It uses the selected saved signature. The separate **Copy placements to all** row action copies a source document's placement template through a target preview. These are distinct operations, not two names for the same action.
-
-Queue downloads own batch progress, cancellation before delivery, ZIP output, and per-document failures. A document with placements can be ready to download without already being Signed. Needs-review documents are not downloadable until resolved. The editor retains its single-document download.
-
-## Saved signature: A's prominent card
-
-The [signature dock](../src/components/queue/SignatureDock.tsx) is a dedicated bordered card, not a small toolbar icon. Its white preview area has a minimum height of 92px, with the image contained at up to 56px high. The preview shows the stored image without tinting or decorative effects.
-
-The card provides **Draw**, **Type**, and **Upload** creation paths. When several assets exist, **Change** opens a chooser with image previews, labels, kinds, and selected state. A still-valid selection survives library refresh. Otherwise, the first available asset becomes the selection. The empty card offers creation rather than a placeholder signature.
-
-The card states that assets are saved in this browser. A nearby local-only panel explains download readiness and export policy. The editor library also supports asset management and backup. The prominent queue card remains the main starting point for applying a saved signature to many documents.
-
-## Signing step: C's click-to-place editor
-
-The [editor](../src/components/editor/EditorView.tsx) separates precise placement from batch management. **All documents** returns to the queue. A queue **Sign** action can open the document with the selected signature already armed. Clicking or tapping an editor-library preview also arms that asset.
-
-Armed mode shows a placement instruction and a cancel action. Clicking or tapping the PDF places the signature at that location and clears armed mode after insertion. A touch scroll gesture does not place an asset. Drag-and-drop remains an optional desktop path, not the only way to sign. The library also offers explicit **Place** and every-page actions.
-
-Selected placements support movement, corner resizing, duplication, copying, deletion, and undo or redo. Text has an explicit **Edit** control for touch use. Dates and text have their own insertion and every-page actions. Placement outlines and controls do not become part of the exported PDF.
-
-The document header separates **All documents**, the filename, **Add PDFs**, and **Download** from a named navigation toolbar. That toolbar groups previous/next page controls, the active-page count, undo/redo, fit/zoom, shortcuts, and narrow-screen panel controls. A quiet status strip explains how to start, where an armed signature will go, when to review, and whether a download has completed. Download failures remain visible without discarding placements. Document and page rendering failures offer retry.
-
-At 1280px and above, the editor uses a 184px pages/elements rail, a flexible PDF viewer, and a 288px library. Thumbnails use a compact paper preview, warm selection, and `aria-current="page"`. Below that breakpoint, **Pages** and **Tools** open focused dialogs instead of persistent sidebars. The Tools dialog retains its accessible **Library** name. Choosing a page, arming a signature preview, or inserting an element returns attention to the PDF. Fit mode sizes pages to the available width. The viewer has bounded scrolling.
-
-The library groups saved signatures and initials, date/text insertion, and signature creation. Repeat-on-every-page, asset maintenance, and backup controls use disclosures so they do not compete with ordinary placement. **Place** still inserts immediately on the active page. Choosing the preview arms click/tap-to-place instead. A viewport-level selected-element toolbar identifies the type, groups editing/copy/duplicate actions, and separates **Deselect** and **Delete**. It wraps within the viewport and remains above page layers on desktop and mobile. Signature/export policy remains available in a disclosure below the editor.
-
-## Page height and scrolling
-
-The app shell is a viewport-height flex column, not a stack of viewport-sized blocks. The header and the local-data footer do not shrink; the view between them owns the remaining space. This replaces the old arithmetic that added `100vh` content below a variable-height header and pushed the footer below the fold.
-
-- The drop zone and queue fill the available height. Short content leaves the local-data footer at the viewport edge; long content scrolls normally instead of overflowing a fixed block.
-- At 1280px and above, the editor fills the remaining height and scrolls the PDF viewer internally. The workspace derives its height from flex layout rather than a hard-coded header offset, so wrapped headers, resume prompts, lock banners, and PWA controls cannot push the page past the viewport.
-- Below 1280px, the editor keeps normal document scrolling and the footer in flow, so phone browser chrome and a wrapped header do not trap the canvas above a pinned maintenance bar.
-- The pages rail scrolls its thumbnails independently at 1280px and above; the elements list stays visible.
-
-The fixed selected-element toolbar and transient toasts can cover a placement near the bottom of a phone viewport. Scrolling the page brings the placement clear; the touch gesture coverage does this before targeting a resize handle.
-
-## Controls, dialogs, depth, and motion
-
-| Component | Current contract |
-| --- | --- |
-| Primary button | Near-black background, white text, black hover, muted disabled styling. Reserved for the main action in its region. |
-| Secondary button | White surface, neutral border, ink text, sunken hover. |
-| Ghost button | Transparent control for secondary toolbar and dismiss actions. |
-| Button size | Shared minimum height 32px with 6px vertical and 12px horizontal padding. Content can make the control taller. Coarse-pointer buttons have a 44px minimum except resize handles. |
-| Inputs | Component-specific heights, not a universal 30px. Queue search is 32px before coarse-pointer rules. Text inputs and selects have a 44px coarse-pointer minimum. |
-| Focus | Visible ink ring with a warm-paper offset. Native control semantics and labels remain available. |
-| Status | Queue text plus a small colored dot, not a required pill or lowercase chip. The displayed labels come from the shared strings. |
-| Modal | Focus-trapped and labelled, with Escape handling, focus restoration, background scroll locking, and top-dialog keyboard ownership. Width is fluid up to 480px. Padding is 16px, then 24px at 640px. |
-| Full-screen modal | Opt-in for drawing and editor panels below 640px. Uses dynamic viewport height, safe-area padding, and internal scrolling. At 640px and above, the same content becomes a bounded dialog. |
-| Placement handles | 8px visible desktop controls. Coarse-pointer resize targets are 28px with transparent padding. |
-| Toast | Ink background, white text, polite status announcement, and a four-second dismissal timer. |
-
-Three named shadows ship: `page` for paper, `modal` for floating dialogs and notifications, and a smaller `panel` shadow for editor panels, menus, and toolbars. Borders remain the main separator. The old two-shadow-only rule is superseded.
-
-Shared buttons have a 100ms transform transition and a small pressed scale of `0.97`. Other controls use short color transitions, and loading placeholders pulse. The old prohibition on every transform or animation is not an implementation constraint. Decorative bouncing, celebration effects, gradients, and glows are not part of the chosen direction.
-
-## Drawing and pressure
-
-The [draw pad](../src/components/library/DrawPad.tsx) supports finger, mouse, and pen input with one active pointer. Pen input records pressure and available coalesced samples. Mouse, touch, and older stored strokes use a stable fallback width. Concurrent contacts do not take over the active stroke. Cancellation and capture loss end the gesture cleanly.
-
-The phone drawing area starts with a taller portrait canvas and uniform backing-coordinate mapping. Once ink exists, its backing dimensions remain fixed so viewport rotation does not clear or clip the drawing. Stationary taps produce visible dots. **Undo**, **Clear**, **Cancel**, and **Save** stay reachable in short windows. Empty drawings cannot be saved. Drawing Undo removes strokes. The editor provides Work Session undo and redo. The draw pad has no redo control.
-
-## Offline and install controls
-
-The app distinguishes **Ready to sign offline** for the loaded runtime from **Ready to launch offline** for the persistent app cache. Neither status promises that open PDFs are stored in Cache Storage. Documents and signatures remain local data with separate storage and backup behavior.
-
-A versioned service worker caches public app resources only. It does not cache user PDFs, signature images, or IndexedDB contents. Failed setup has a retry action, and online repair can replace evicted app-cache entries. Updates wait for SignLite tabs to close rather than forcing a reload during signing.
-
-**Install app** appears only after a browser installation offer. iOS receives Safari and Add to Home Screen guidance when appropriate. Standalone launch suppresses installation guidance. Installation requires HTTPS or localhost and an initial successful app download. Storage can be evicted. [Release acceptance](release-acceptance.md) records tested software paths and separately identifies unverified physical-device, real-stylus, palm-rejection, OS-installation, and live-deployment behavior.
-
-## Accessibility and content
-
-Touch targets, visible focus, labelled dialogs, keyboard alternatives, and live placement announcements support the same queue and editor workflow. Status text carries meaning without relying on color. Compact checkboxes remain distinct from the larger button target rule. A short prompt, empty state, or inline warning explains the next step without tours or decorative badges.
-
-Copy uses direct task language and accurate local-storage claims. A placed visual signature is not a cryptographic certificate or identity verification. Success states describe completed work, not assumed legal validity. Export-policy disclosures remain available before download.
-
-## Source map and maintenance
-
-| Reference | Owns |
-| --- | --- |
-| [Tailwind configuration](../tailwind.config.ts) | Shared colors, type scale, radii, and named shadows. |
-| [Global styles](../src/index.css) | Font stack, touch sizing, safe areas, focus, and narrow placement toolbar. |
-| [Document queue](../src/components/queue/DocumentQueue.tsx) | Batch board, selection, filters, status, row actions, and downloads. |
-| [Signature dock](../src/components/queue/SignatureDock.tsx) | Saved-signature card and chooser. |
-| [Template confirmation](../src/components/queue/TemplateApplyDialog.tsx) | Placement copying and replacement preview. |
-| [Editor](../src/components/editor/EditorView.tsx) and [placement layer](../src/components/editor/PlacementLayer.tsx) | Signing navigation and armed placement. |
-| [Button](../src/components/ui/Button.tsx) and [modal](../src/components/ui/Modal.tsx) | Shared control and dialog behavior. |
-| [Draw pad](../src/components/library/DrawPad.tsx) and [canvas renderer](../src/components/library/canvas.ts) | Capture, pressure, raster rendering, and saved images. |
-| [PWA controls](../src/pwa/PwaControls.tsx) | Install and persistent-offline status. |
-| [Mobile design](plans/2026-11-02-mobile-pwa-design.md) | Mobile implementation rationale. |
-| [Release acceptance](release-acceptance.md) | Verification evidence and acceptance limits. |
-
-This reference describes the shipped design rather than proposing new runtime behavior. Token changes belong in the implementation and this document together. Prototype screenshots and the historical HTML preview do not override the current queue, signature-card, and signing-flow contracts above.
+### Responsive / Mobile (`390px`)
+- Below `1080px`, left and right editor rails collapse into full-height overlays opened by compact header buttons (`Pages`, `Tools`), keeping the PDF canvas at full viewport width.
+- Header trims secondary metadata (`3 pages`, `Saved.`, `PDF` suffix) so `← Title | Pages | Tools | Download` fits cleanly at `390px` with zero horizontal overflow.
+- Touch targets obey `44px` minimum height on `pointer: coarse`, and resize handles expand to `28px` hit targets.

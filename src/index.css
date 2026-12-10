@@ -4,13 +4,13 @@
 
 @font-face {
   font-family: 'SignLite Caveat';
-  src: url('/fonts/Caveat-Regular.ttf') format('truetype'), local('Caveat'), local('Brush Script MT');
+  src: url('/fonts/Caveat-Regular.woff2') format('woff2'), local('Caveat'), local('Brush Script MT');
   font-display: swap;
 }
 
 @font-face {
   font-family: 'SignLite Homemade Apple';
-  src: url('/fonts/HomemadeApple-Regular.ttf') format('truetype'), local('Homemade Apple'), local('Segoe Print');
+  src: url('/fonts/HomemadeApple-Regular.woff2') format('woff2'), local('Homemade Apple'), local('Segoe Print');
   font-display: swap;
 }
 

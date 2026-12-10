@@ -9,7 +9,7 @@ import {
 } from '../../src/lib/batchSigning';
 import type { BatchLeaseCapability } from '../../src/lib/batchSigning';
 import type { SessionDocument, SignatureSnapshotMap } from '../../src/db/schema';
-import type { FlattenAssetMap } from '../../src/pdf/assets';
+
 import type { FlattenWorkerRequest } from '../../src/workers/flatten.worker';
 
 // ─── Fixtures ───────────────────────────────────────────────────────────────
@@ -32,7 +32,6 @@ interface PortSpy {
   leaseReleased: boolean;
   acquireOrder: string[];
   transitions: Array<{ docId: string; status: string; error?: string }>;
-  resolveAssetsCalled: boolean;
   request: FlattenWorkerRequest | null;
   outcome: ProcessFlattenOutcome | undefined;
   deliveredArtifact: BatchArtifact | null;
@@ -45,7 +44,6 @@ function makePorts(config: {
   snapshots?: SignatureSnapshotMap;
   leaseGranted?: boolean;
   dateFormat?: string;
-  assets?: FlattenAssetMap;
   outcome?: ProcessFlattenOutcome;
   deliveryResult?: boolean;
 }): BatchSigningPorts & PortSpy {
@@ -56,7 +54,6 @@ function makePorts(config: {
     leaseAcquired: false, leaseReleased: false,
     acquireOrder: [] as string[],
     transitions: [] as Array<{ docId: string; status: string; error?: string }>,
-    resolveAssetsCalled: false,
     request: null as FlattenWorkerRequest | null,
     outcome: config.outcome as ProcessFlattenOutcome | undefined,
     deliveredArtifact: null as BatchArtifact | null,
@@ -77,12 +74,6 @@ function makePorts(config: {
     getDocuments: () => config.documents ?? [makeDoc()],
     getSnapshots: () => config.snapshots ?? makeSnapshots(),
     getDateFormat: () => config.dateFormat,
-    async resolveAssets(ids: readonly string[]) {
-      self.resolveAssetsCalled = true;
-      const out: FlattenAssetMap = {};
-      for (const id of ids) { if (config.assets && id in config.assets) out[id] = config.assets[id]; }
-      return out;
-    },
     transitionOutput(docId: string, status: string, error: string | undefined) {
       self.transitions.push({ docId, status, error });
       return true;
@@ -171,7 +162,7 @@ describe('BatchSigning lease lifecycle', () => {
   });
   it('returns non-ok without proceeding when lease unavailable', async () => {
     const p = makePorts({ leaseGranted: false }); const r = await new BatchSigning(p).attempt();
-    expect(r.ok).toBe(false); expect(p.resolveAssetsCalled).toBe(false);
+    expect(r.ok).toBe(false); expect(p.request).toBeNull();
   });
   it('rejects second attempt while first active', async () => {
     const p = makePorts({}); const b = new BatchSigning(p);
@@ -347,7 +338,8 @@ describe('BatchSigning exclusion reasons', () => {
       makeDoc({ docId: 'ok', status: 'placed' }),
       makeDoc({ docId: 'review', status: 'needs-review', needsReviewReason: 'bad' }),
       makeDoc({ docId: 'empty', placements: [] }),
-      makeDoc({ docId: 'missing', placements: [{ id: 'p1', type: 'signature', snapshotId: 'gone', pageIndex: 0, x: 0, y: 0, w: 1, h: 1 }] })
+      makeDoc({ docId: 'missing', placements: [{ id: 'p1', type: 'signature', snapshotId: 'gone', pageIndex: 0, x: 0, y: 0, w: 1, h: 1 }] }),
+      makeDoc({ docId: 'no-snapshot', placements: [{ id: 'p2', type: 'signature', pageIndex: 0, x: 0, y: 0, w: 1, h: 1 }] })
     ];
     const p = makePorts({ documents: docs });
     const r = await new BatchSigning(p).attempt();
@@ -356,15 +348,6 @@ describe('BatchSigning exclusion reasons', () => {
     expect(reasons).toContain('review:needs-review');
     expect(reasons).toContain('empty:no-placements');
     expect(reasons).toContain('missing:missing-snapshot');
-  });
-  it('excludes missing legacy assets after resolution', async () => {
-    const docs = [
-      makeDoc({ docId: 'ok' }),
-      makeDoc({ docId: 'legacy', placements: [{ id: 'p1', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0, y: 0, w: 100, h: 40 }] })
-    ];
-    const p = makePorts({ documents: docs, assets: {} });
-    const r = await new BatchSigning(p).attempt();
-    expect(r.cohort.eligible).toHaveLength(1);
-    expect(r.cohort.excluded.some((e) => e.docId === 'legacy' && e.reason === 'missing-asset')).toBe(true);
+    expect(reasons).toContain('no-snapshot:missing-snapshot');
   });
 });

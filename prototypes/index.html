@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SignLite Redesign — Interactive AAA Prototypes</title>
+  <style>
+    :root {
+      --bg: #F5F3EE;
+      --surface: #FFFFFF;
+      --surface-alt: #FAF8F4;
+      --ink: #161513;
+      --muted: #66625A;
+      --border: #DFDBD1;
+      --border-strong: #C6C0B3;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 24px 96px; }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+    }
+    h1 {
+      font-family: var(--font-serif); font-size: 40px; font-weight: 600;
+      letter-spacing: -0.025em; line-height: 1.12; margin: 10px 0 14px;
+    }
+    .lead { max-width: 68ch; color: var(--muted); font-size: 15px; margin: 0 0 36px; }
+
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @media (max-width: 960px) { .cards { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: 0 12px 28px rgba(22,21,19,0.08); }
+
+    .preview {
+      height: 184px; padding: 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: relative;
+    }
+    .preview-atelier { background: #E9E5DB; color: #171614; }
+    .preview-precision { background: #E5E8ED; color: #111316; }
+    .preview-drafting { background: #0E0E0D; color: #F0EFEA; }
+
+    .mini-chrome {
+      border-radius: 6px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; font-weight: 600;
+    }
+    .preview-atelier .mini-chrome { background: #FFFFFF; border: 1px solid #DFDBD1; }
+    .preview-precision .mini-chrome { background: #FFFFFF; border: 1px solid #DCE0E6; border-radius: 4px; font-family: var(--font-mono); }
+    .preview-drafting .mini-chrome { background: #1C1C1A; border: 1px solid #2C2B28; }
+
+    .mini-stage { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; flex: 1; margin-top: 10px; align-items: stretch; }
+    .mini-rail, .mini-paper { border-radius: 4px; padding: 8px; }
+    .preview-atelier .mini-rail { background: #FFFFFF; border: 1px solid #DFDBD1; }
+    .preview-atelier .mini-paper { background: #FFFFFF; box-shadow: 0 4px 12px rgba(23,22,20,0.1); position: relative; }
+    .preview-precision .mini-rail { background: #FFFFFF; border: 1px solid #DCE0E6; border-radius: 3px; }
+    .preview-precision .mini-paper { background: #FFFFFF; box-shadow: 0 2px 8px rgba(17,19,22,0.12); border-radius: 2px; position: relative; }
+    .preview-drafting .mini-rail { background: #1C1C1A; border: 1px solid #2C2B28; }
+    .preview-drafting .mini-paper { background: #FFFFFF; box-shadow: 0 6px 18px rgba(0,0,0,0.55); border-radius: 2px; position: relative; }
+
+    .mini-sig {
+      position: absolute; bottom: 12px; left: 10px; right: 18px; height: 14px;
+      border-radius: 2px;
+    }
+    .preview-atelier .mini-sig { border: 1.5px solid #1B438A; background: rgba(27,67,138,0.08); }
+    .preview-precision .mini-sig { border: 1.5px solid #C8431B; background: rgba(200,67,27,0.08); }
+    .preview-drafting .mini-sig { border: 1.5px solid #1B438A; background: rgba(27,67,138,0.08); }
+
+    .mini-bar { height: 5px; border-radius: 2px; margin-bottom: 5px; opacity: 0.4; background: currentColor; }
+
+    .card-body { padding: 20px; display: flex; flex-direction: column; flex: 1; }
+    .card-num { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .card-title { font-size: 20px; font-weight: 600; margin: 4px 0 8px; letter-spacing: -0.015em; }
+    .card-desc { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; }
+
+    .swatches { display: flex; gap: 6px; margin-bottom: 16px; }
+    .sw { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.14); }
+
+    .card-bullets { margin: 0 0 20px; padding-left: 16px; color: var(--ink); font-size: 12.5px; display: flex; flex-direction: column; gap: 5px; }
+    .card-actions { margin-top: auto; display: flex; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; padding: 0 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
+      text-decoration: none; border: 1px solid transparent; flex: 1;
+      transition: background 120ms ease;
+    }
+    .btn-primary { background: var(--ink); color: #FFFFFF; }
+    .btn-primary:hover { background: #000000; }
+
+    .section-title {
+      font-family: var(--font-serif); font-size: 24px; font-weight: 600;
+      margin: 48px 0 14px; padding-top: 28px; border-top: 1px solid var(--border);
+    }
+    .upgrades-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 860px) { .upgrades-grid { grid-template-columns: 1fr; } }
+    .upgrade-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+    }
+    .upgrade-box h3 { font-size: 13.5px; font-weight: 600; margin: 0 0 6px; }
+    .upgrade-box p { font-size: 12.5px; color: var(--muted); margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="eyebrow">SignLite Redesign Exploration · Zero-Network Interactive Prototypes</div>
+    <h1>Three AAA directions for SignLite.</h1>
+    <p class="lead">
+      Every prototype below is a fully clickable multi-page application covering Drop Zone, Batch Queue, WYSIWYG Editor, Draw/Type/Upload signature modals, Batch Last-Page Copy, Local Data, and a 390px Mobile preview toggle. Zero AI slop, zero synthwave, zero external dependencies.
+    </p>
+
+    <div class="cards">
+      <!-- 01 Atelier Paper -->
+      <article class="card">
+        <div class="preview preview-atelier">
+          <div class="mini-chrome"><span>SignLite</span><span style="color:#1C6B42;">● 0 requests</span></div>
+          <div class="mini-stage">
+            <div class="mini-rail"><div class="mini-bar" style="width:70%"></div><div class="mini-bar" style="width:90%"></div></div>
+            <div class="mini-paper"><div class="mini-bar" style="width:65%"></div><div class="mini-bar" style="width:85%"></div><div class="mini-sig"></div></div>
+            <div class="mini-rail"><div class="mini-bar" style="width:80%"></div><div class="mini-bar" style="width:55%"></div></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="card-num">DIRECTION 01 · RECOMMENDED DEFAULT</div>
+          <h2 class="card-title">Atelier Paper</h2>
+          <p class="card-desc">Warm cotton stationery, editorial serif headings, and archival fountain-pen blue focus accents. Calm, tactile, and unmistakably crafted for legal &amp; business documents.</p>
+          <div class="swatches" aria-label="Palette">
+            <span class="sw" style="background:#F6F4EF;" title="Cotton Paper #F6F4EF"></span>
+            <span class="sw" style="background:#E9E5DB;" title="Linen Well #E9E5DB"></span>
+            <span class="sw" style="background:#171614;" title="Iron Ink #171614"></span>
+            <span class="sw" style="background:#1B438A;" title="Fountain Blue #1B438A"></span>
+            <span class="sw" style="background:#1C6B42;" title="Forest #1C6B42"></span>
+          </div>
+          <ul class="card-bullets">
+            <li>Best fit for SignLite's "quiet utility" brand voice</li>
+            <li>White document sheets rest like physical paper on a desk</li>
+            <li>Opens on Drop Zone with Home Signature &amp; Preset cards</li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn btn-primary" href="atelier-paper.html">Launch Atelier Paper →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 02 Precision Studio -->
+      <article class="card">
+        <div class="preview preview-precision">
+          <div class="mini-chrome"><span>SL // 6 DOCS</span><span style="color:#C8431B;">LAST PAGE</span></div>
+          <div class="mini-stage">
+            <div class="mini-rail"><div class="mini-bar" style="width:60%"></div><div class="mini-bar" style="width:85%"></div></div>
+            <div class="mini-paper"><div class="mini-bar" style="width:70%"></div><div class="mini-bar" style="width:90%"></div><div class="mini-sig"></div></div>
+            <div class="mini-rail"><div class="mini-bar" style="width:90%; background:#C8431B; opacity:0.6;"></div><div class="mini-bar" style="width:65%"></div></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="card-num">DIRECTION 02 · POWER USER / BATCH</div>
+          <h2 class="card-title">Precision Studio</h2>
+          <p class="card-desc">High-density Braun / Linear instrument aesthetic. Sharp 4px geometry, tabular X/Y/W/H coordinate inspector, visible keyboard keycaps, and vermilion active cues.</p>
+          <div class="swatches" aria-label="Palette">
+            <span class="sw" style="background:#F5F6F8;" title="Alabaster #F5F6F8"></span>
+            <span class="sw" style="background:#E5E8ED;" title="Drafting Slate #E5E8ED"></span>
+            <span class="sw" style="background:#111316;" title="Obsidian #111316"></span>
+            <span class="sw" style="background:#C8431B;" title="Technical Vermilion #C8431B"></span>
+            <span class="sw" style="background:#147A4B;" title="Emerald #147A4B"></span>
+          </div>
+          <ul class="card-bullets">
+            <li>Live X/Y/W/H PDF-point readout &amp; batch anchor toggle</li>
+            <li>Dark high-contrast batch workflow strip &amp; element toolbar</li>
+            <li>Opens on the Batch Queue to showcase the 2-step workflow</li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn btn-primary" href="precision-studio.html">Launch Precision Studio →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 03 Drafting Desk -->
+      <article class="card">
+        <div class="preview preview-drafting">
+          <div class="mini-chrome"><span>SignLite</span><span style="color:#CFA054;">● Ready</span></div>
+          <div class="mini-stage">
+            <div class="mini-rail"><div class="mini-bar" style="width:70%"></div><div class="mini-bar" style="width:90%"></div></div>
+            <div class="mini-paper"><div class="mini-bar" style="width:65%; background:#171614;"></div><div class="mini-bar" style="width:85%; background:#171614;"></div><div class="mini-sig"></div></div>
+            <div class="mini-rail"><div class="mini-bar" style="width:80%"></div><div class="mini-bar" style="width:55%"></div></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="card-num">DIRECTION 03 · PRO DARK STUDIO</div>
+          <h2 class="card-title">Drafting Desk</h2>
+          <p class="card-desc">Matte warm-charcoal pro workspace inspired by Lightroom and Capture One. Pure white PDFs pop against the dark drafting well with quiet brushed-brass accents.</p>
+          <div class="swatches" aria-label="Palette">
+            <span class="sw" style="background:#0E0E0D;" title="Paper Well #0E0E0D"></span>
+            <span class="sw" style="background:#1C1C1A;" title="Charcoal Panel #1C1C1A"></span>
+            <span class="sw" style="background:#F0EFEA;" title="Off-White Ink #F0EFEA"></span>
+            <span class="sw" style="background:#CFA054;" title="Brushed Brass #CFA054"></span>
+            <span class="sw" style="background:#58B884;" title="Sage #58B884"></span>
+          </div>
+          <ul class="card-bullets">
+            <li>Zero eye-strain for long signing sessions (and zero neon)</li>
+            <li>Signature previews sit on crisp paper wells for true ink color</li>
+            <li>Opens directly in the interactive multi-page Editor</li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn btn-primary" href="drafting-desk.html">Launch Drafting Desk →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <h2 class="section-title">UX Improvements Built Into All Three Prototypes</h2>
+    <div class="upgrades-grid">
+      <div class="upgrade-box">
+        <h3>1. Elevated 2-Step Batch Workflow + Last-Page Anchor</h3>
+        <p>Replaces the buried <code>...</code> menu and hardcoded page-1 stamp with a top batch strip, reusable Presets, and a <strong>Last Page Anchor</strong> toggle so 3-, 4-, and 5-page contracts all sign cleanly on their execution page.</p>
+      </div>
+      <div class="upgrade-box">
+        <h3>2. True Zoom-Scaled Text + Multiline + Custom Dates</h3>
+        <p>Text and date elements scale proportionally across Fit / Width / 100% / 150% zoom, double-clicking Text opens a real multiline <code>&lt;textarea&gt;</code>, and Date supports picking any effective date.</p>
+      </div>
+      <div class="upgrade-box">
+        <h3>3. Upgraded Signature Capture + Form Stamps</h3>
+        <p>Draw pad uses smooth quadratic Bézier strokes with Black / Fountain Blue / Navy ink &amp; weight; Upload includes a live <strong>Remove white background</strong> slider; Editor adds Checkmark (✓) and Cross (✕) stamps.</p>
+      </div>
+      <div class="upgrade-box">
+        <h3>4. Single-PDF Fast Path</h3>
+        <p>Dropping 1 PDF jumps straight into the Editor (bypassing the Queue table); dropping 2+ PDFs opens the Batch Queue.</p>
+      </div>
+      <div class="upgrade-box">
+        <h3>5. Existing Digital Signature Detection</h3>
+        <p>Surfaces an explicit inline badge and editor review banner when a PDF contains an existing cryptographic signature so users never invalidate one by surprise.</p>
+      </div>
+      <div class="upgrade-box">
+        <h3>6. Clickable Zero-Network Proof</h3>
+        <p>A subtle header pill (<code>0 network requests · Offline ready</code>) opens a clean verification sheet explaining CSP enforcement, PDF action stripping, and local storage.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

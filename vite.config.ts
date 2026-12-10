@@ -1,19 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { pwaBuild } from './scripts/pwa-build.mjs';
 
 export default defineConfig({
-  plugins: [
-    react(),
-    pwaBuild(),
-    viteStaticCopy({
-      targets: [
-        { src: 'node_modules/pdfjs-dist/cmaps/*', dest: 'cmaps' },
-        { src: 'node_modules/pdfjs-dist/standard_fonts/*', dest: 'standard_fonts' }
-      ]
-    })
-  ],
+  plugins: [react(), pwaBuild()],
   build: {
     manifest: true,
     rollupOptions: {
