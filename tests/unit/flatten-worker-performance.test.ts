@@ -61,7 +61,6 @@ async function runPerformanceFixture(): Promise<BatchPerformanceResult> {
   const request: FlattenWorkerRequest = {
     kind: 'flatten',
     docs,
-    assets: {},
     zip: true,
     dateFormat: 'yyyy-MM-dd'
   };

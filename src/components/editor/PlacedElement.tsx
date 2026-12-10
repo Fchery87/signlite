@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Placement } from '../../db/schema';
-import { getAsset, getDateFormat, setDateFormat } from '../../db/signatures';
+import { getDateFormat, setDateFormat } from '../../db/signatures';
 import { bufferToObjectUrl } from '../library/canvas';
 import { clampRect, normalizedToScreen, screenToNormalized } from '../../pdf/coords';
 import { ensureTextFontFamily, layoutText, TEXT_PADDING, type TextLayout } from '../../pdf/textLayout';
@@ -128,15 +128,8 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
     let url = '';
     let cancelled = false;
     void (async () => {
-      let pngBytes: ArrayBuffer | undefined;
-      if (placement.snapshotId) {
-        // Modern Placements resolve exclusively from the Work Session snapshot pool.
-        pngBytes = snapshotBytes;
-      } else {
-        // Legacy Placements resolve from the live library, then embedded bytes.
-        const legacyAsset = placement.assetId ? await getAsset(placement.assetId) : null;
-        pngBytes = legacyAsset?.pngBytes ?? placement.assetPngBytes;
-      }
+      // Placements resolve exclusively from the Work Session snapshot pool.
+      const pngBytes = placement.snapshotId ? snapshotBytes : undefined;
       if (!pngBytes || cancelled) return;
       url = bufferToObjectUrl(pngBytes);
       setSrc(url);
@@ -145,7 +138,7 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [placement.assetId, placement.assetPngBytes, placement.snapshotId, snapshotBytes]);
+  }, [placement.snapshotId, snapshotBytes]);
 
   useEffect(() => {
     if (mutationLocked) {

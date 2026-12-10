@@ -1,5 +1,4 @@
 import type { SessionDocument, SignatureSnapshotMap } from '../db/schema';
-import { collectAssetIds, type FlattenAssetMap } from '../pdf/assets';
 import type { FlattenWorkerRequest } from '../workers/flatten.worker';
 
 /**
@@ -15,8 +14,7 @@ export const BATCH_LEASE_OWNER = 'batch-signing';
 export type BatchExclusionReason =
   | 'no-placements'
   | 'needs-review'
-  | 'missing-snapshot'
-  | 'missing-asset';
+  | 'missing-snapshot';
 
 export interface BatchCohortEntry {
   docId: string;
@@ -57,8 +55,8 @@ export function deriveCohort(
       excluded.push({ docId: doc.docId, fileName: doc.fileName, reason: 'no-placements' });
       continue;
     }
-    const hasMissingSnapshot = doc.placements.some(
-      (p) => p.snapshotId && !(p.snapshotId in snapshots)
+    const hasMissingSnapshot = doc.placements.some((p) =>
+      p.snapshotId ? !(p.snapshotId in snapshots) : p.type === 'signature' || p.type === 'initials'
     );
     if (hasMissingSnapshot) {
       excluded.push({ docId: doc.docId, fileName: doc.fileName, reason: 'missing-snapshot' });
@@ -85,7 +83,6 @@ export interface BatchSigningPorts {
   getDocuments: () => readonly SessionDocument[];
   getSnapshots: () => SignatureSnapshotMap;
   getDateFormat: () => string | undefined;
-  resolveAssets: (assetIds: readonly string[]) => Promise<FlattenAssetMap>;
   transitionOutput: (
     docId: string,
     status: DocumentStatus,
@@ -238,36 +235,14 @@ export class BatchSigning {
       return this.cancelledResult(cohort);
     }
 
-    // ── 4. Prepare input: resolve assets and validate ──
-    const eligibleDocs = documents.filter((d) =>
+    // ── 4. Prepare input ──
+    const finalEligible = documents.filter((d) =>
       cohort.eligible.some((e) => e.docId === d.docId)
     );
 
-    const assetIds = collectAssetIds(eligibleDocs);
-    const assets = await this.ports.resolveAssets(assetIds);
-
-    // Validate legacy asset references
-    const finalEligible: SessionDocument[] = [];
-    const additionalExcluded: BatchCohortExclusion[] = [];
-    for (const doc of eligibleDocs) {
-      const missingAsset = doc.placements.find(
-        (p) =>
-          (p.type === 'signature' || p.type === 'initials') &&
-          !p.snapshotId &&
-          !p.assetPngBytes &&
-          p.assetId &&
-          !(p.assetId in assets)
-      );
-      if (missingAsset) {
-        additionalExcluded.push({ docId: doc.docId, fileName: doc.fileName, reason: 'missing-asset' });
-      } else {
-        finalEligible.push(doc);
-      }
-    }
-
     const finalCohort: BatchCohort = {
       eligible: finalEligible.map((d) => ({ docId: d.docId, fileName: d.fileName })),
-      excluded: [...cohort.excluded, ...additionalExcluded]
+      excluded: cohort.excluded
     };
 
     if (finalEligible.length === 0) {
@@ -304,7 +279,6 @@ export class BatchSigning {
         placements: doc.placements.map((p) => ({ ...p })),
         pageSizes: doc.pageSizes.map((ps) => ({ ...ps }))
       })),
-      assets,
       zip: finalEligible.length > 1,
       dateFormat: this.ports.getDateFormat(),
       resolvedAt: Date.now()
@@ -312,7 +286,6 @@ export class BatchSigning {
 
     const transfers: Transferable[] = [
       ...request.docs.map((d) => d.pdfBytes),
-      ...Object.values(assets),
       ...Object.values(snapshotsCopy).map((s) => s.pngBytes)
     ];
 

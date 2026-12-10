@@ -1,7 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import * as pdfjs from 'pdfjs-dist';
+// The legacy build runs in the Node test process (the modern build needs
+// Promise.withResolvers, absent on older Node); same pinned pdf.js version.
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ROTATED_CROPPED_GEOMETRY, createRotatedCroppedPdf, openQueuedDocument, waitForRuntimeReady } from './helpers/fixtures';
 
 /**

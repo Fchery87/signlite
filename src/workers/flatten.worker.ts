@@ -2,15 +2,12 @@ import { zipSync } from 'fflate';
 import type { SessionDocument, SignatureSnapshotMap } from '../db/schema';
 import { dedupeFileName, signedPdfFileName } from '../lib/downloadNames';
 import { STRINGS } from '../lib/strings';
-import type { FlattenAssetMap } from '../pdf/assets';
 import { assertTextExportable, flattenDocument } from '../pdf/flatten';
 
 export type FlattenWorkerRequest = {
   kind: 'flatten';
   docs: SessionDocument[];
   snapshots?: SignatureSnapshotMap;
-  /** Legacy assets for sessions whose Placements predate snapshots. */
-  assets: FlattenAssetMap;
   zip: boolean;
   dateFormat?: string;
   /** One instant for every date in the attempt, so documents in one batch
@@ -71,7 +68,6 @@ export async function runFlattenJob(request: FlattenWorkerRequest, worker?: Work
       await assertTextExportable(document, { dateFormat: request.dateFormat, resolvedAt: request.resolvedAt });
       const flattened = await flattenDocument(document, {
         snapshots: request.snapshots,
-        assetMap: request.assets,
         dateFormat: request.dateFormat,
         resolvedAt: request.resolvedAt
       });

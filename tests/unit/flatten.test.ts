@@ -5,13 +5,17 @@ import { degrees, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 // three seconds of one-time setup in jsdom on top of each test's PDF work. The
 // default 5 s budget measures that setup, not a hang.
 vi.setConfig({ testTimeout: 120_000 });
-import { collectAssetIds, flattenDocument } from '../../src/pdf/flatten';
-import type { SessionDocument, SignatureAsset } from '../../src/db/schema';
+import { flattenDocument } from '../../src/pdf/flatten';
+import type { SessionDocument, SignatureSnapshotMap } from '../../src/db/schema';
 
 const PNG_BYTES = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7WQAAAAASUVORK5CYII='),
   (value) => value.charCodeAt(0)
 ).buffer;
+
+const SNAPSHOTS: SignatureSnapshotMap = {
+  'snap-1': { id: 'snap-1', kind: 'signature', pngBytes: PNG_BYTES, width: 1, height: 1 }
+};
 
 async function makeDocument(placements: SessionDocument['placements']): Promise<SessionDocument> {
   const pdf = await PDFDocument.create();
@@ -47,14 +51,14 @@ function inflateContentStreams(output: Uint8Array) {
 describe('flattenDocument', () => {
   it('removes source JavaScript actions when drawing a signature without changing source bytes', async () => {
     const document = await makeDocument([
-      { id: 'signature', type: 'signature', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2, assetPngBytes: PNG_BYTES }
+      { id: 'signature', type: 'signature', snapshotId: 'snap-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }
     ]);
     const source = await PDFDocument.load(document.pdfBytes);
     source.catalog.set(PDFName.of('OpenAction'), source.context.obj({ S: 'JavaScript', JS: PDFString.of('app.alert("fixture")') }));
     const bytes = await source.save();
     document.pdfBytes = bytes.slice().buffer;
     const original = document.pdfBytes.slice(0);
-    const output = await PDFDocument.load(await flattenDocument(document));
+    const output = await PDFDocument.load(await flattenDocument(document, { snapshots: SNAPSHOTS }));
     expect(output.catalog.has(PDFName.of('OpenAction'))).toBe(false);
     expect(output.getPage(0).node.Resources()?.has(PDFName.of('XObject'))).toBe(true);
     expect(document.pdfBytes).toEqual(original);
@@ -71,25 +75,14 @@ describe('flattenDocument', () => {
 
   it('flattens signatures and text into a new pdf without mutating source bytes', async () => {
     const document = await makeDocument([
-      { id: 'sig-1', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 },
+      { id: 'sig-1', type: 'signature', snapshotId: 'snap-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 },
       { id: 'text-1', type: 'text', pageIndex: 0, x: 0.1, y: 0.4, w: 0.3, h: 0.1, value: 'Signed Here', fontSize: 14 },
       { id: 'text-2', type: 'text', pageIndex: 0, x: 0.1, y: 0.55, w: 0.3, h: 0.1, value: '   ', fontSize: 14 },
       { id: 'date-1', type: 'date', pageIndex: 0, x: 0.1, y: 0.7, w: 0.3, h: 0.1, value: 'yyyy-MM-dd', fontSize: 12 }
     ]);
     const originalBytes = document.pdfBytes.slice(0);
-    const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>().mockResolvedValue({
-      id: 'asset-1',
-      kind: 'signature',
-      source: 'uploaded',
-      pngBytes: PNG_BYTES,
-      width: 1,
-      height: 1,
-      label: 'Sig',
-      createdAt: 1,
-      lastUsedAt: 1
-    });
 
-    const output = await flattenDocument(document, { loadAsset, dateFormat: 'yyyy-MM-dd' });
+    const output = await flattenDocument(document, { snapshots: SNAPSHOTS, dateFormat: 'yyyy-MM-dd' });
     const outputText = new TextDecoder().decode(output);
     const outputPdf = await PDFDocument.load(output);
     const inflatedStreams = Array.from(outputText.matchAll(/stream\r?\n([\s\S]*?)endstream/g))
@@ -102,8 +95,6 @@ describe('flattenDocument', () => {
       })
       .join('\n');
 
-    expect(loadAsset).toHaveBeenCalledWith('asset-1');
-    expect(loadAsset).toHaveBeenCalledTimes(1);
     expect(outputPdf.getPageCount()).toBe(1);
     expect(outputText).toContain('/XObject');
     // Text embeds the bundled DejaVu Sans subset, not a standard font.
@@ -118,7 +109,7 @@ describe('flattenDocument', () => {
       {
         id: 'sig-1',
         type: 'signature',
-        assetPngBytes: PNG_BYTES,
+        snapshotId: 'snap-1',
         pageIndex: 0,
         x: 0.1,
         y: 0.1,
@@ -127,7 +118,7 @@ describe('flattenDocument', () => {
       }
     ]);
 
-    const output = await flattenDocument(document, { dateFormat: 'yyyy-MM-dd' });
+    const output = await flattenDocument(document, { snapshots: SNAPSHOTS, dateFormat: 'yyyy-MM-dd' });
 
     // Placement 0.3x0.2 on a 200x200 page is a 60x40 box. The preview fits the
     // image inside it (object-contain), so the export letterboxes the same way:
@@ -141,48 +132,30 @@ describe('flattenDocument', () => {
     const document = await makeDocument([
       { id: 'sig-modern', type: 'signature', snapshotId: 'snapshot-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }
     ]);
-    const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>();
     const output = await flattenDocument(document, {
-      snapshots: { 'snapshot-1': { id: 'snapshot-1', kind: 'signature', pngBytes: PNG_BYTES, width: 1, height: 1 } },
-      loadAsset
+      snapshots: { 'snapshot-1': { id: 'snapshot-1', kind: 'signature', pngBytes: PNG_BYTES, width: 1, height: 1 } }
     });
-    expect(loadAsset).not.toHaveBeenCalled();
     expect(new TextDecoder().decode(output)).toContain('/XObject');
   });
 
   it('fails instead of producing a blank pdf when a referenced snapshot is missing', async () => {
     const document = await makeDocument([
-      { id: 'sig-modern', type: 'signature', snapshotId: 'missing', assetId: 'asset-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }
+      { id: 'sig-modern', type: 'signature', snapshotId: 'missing', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }
     ]);
-    const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>();
 
-    await expect(flattenDocument(document, { snapshots: {}, loadAsset })).rejects.toThrow(
+    await expect(flattenDocument(document, { snapshots: {} })).rejects.toThrow(
       "Couldn't write contract.pdf. Try re-saving the PDF from its source."
     );
-    expect(loadAsset).not.toHaveBeenCalled();
   });
 
-  it('falls back to cached placement png bytes when the library asset is gone', async () => {
+  it('fails instead of silently dropping a signature placement with no snapshotId', async () => {
     const document = await makeDocument([
-      {
-        id: 'sig-1',
-        type: 'signature',
-        assetId: 'asset-1',
-        assetPngBytes: PNG_BYTES,
-        pageIndex: 0,
-        x: 0.1,
-        y: 0.1,
-        w: 0.3,
-        h: 0.2
-      }
+      { id: 'sig-legacy', type: 'signature', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }
     ]);
-    const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>().mockResolvedValue(null);
 
-    const output = await flattenDocument(document, { loadAsset, dateFormat: 'yyyy-MM-dd' });
-    const outputText = new TextDecoder().decode(output);
-
-    expect(loadAsset).toHaveBeenCalledWith('asset-1');
-    expect(outputText).toContain('/XObject');
+    await expect(flattenDocument(document, { snapshots: SNAPSHOTS })).rejects.toThrow(
+      "Couldn't write contract.pdf. Try re-saving the PDF from its source."
+    );
   });
 
   it('wraps flatten failures with the source-file recovery copy', async () => {
@@ -197,17 +170,6 @@ describe('flattenDocument', () => {
     );
   });
 
-  it('collects unique asset ids across documents', async () => {
-    const firstDocument = await makeDocument([
-      { id: 'sig-1', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.2 },
-      { id: 'sig-2', type: 'initials', assetId: 'asset-2', pageIndex: 0, x: 0.2, y: 0.2, w: 0.2, h: 0.1 }
-    ]);
-    const secondDocument = await makeDocument([
-      { id: 'sig-3', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0.3, y: 0.3, w: 0.2, h: 0.1 }
-    ]);
-
-    expect(collectAssetIds([firstDocument, secondDocument])).toEqual(['asset-1', 'asset-2']);
-  });
 });
 
 describe('flattenDocument page geometry', () => {
@@ -251,21 +213,10 @@ describe('flattenDocument page geometry', () => {
 
   it('maps a signature rectangle through the 90-degree rotated cropped geometry', async () => {
     const document = await makeRotatedDocument([
-      { id: 'sig-1', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0.25, y: 0.25, w: 0.2, h: 0.1 }
+      { id: 'sig-1', type: 'signature', snapshotId: 'snap-1', pageIndex: 0, x: 0.25, y: 0.25, w: 0.2, h: 0.1 }
     ]);
-    const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>().mockResolvedValue({
-      id: 'asset-1',
-      kind: 'signature',
-      source: 'uploaded',
-      pngBytes: PNG_BYTES,
-      width: 1,
-      height: 1,
-      label: 'Sig',
-      createdAt: 1,
-      lastUsedAt: 1
-    });
 
-    const output = await flattenDocument(document, { loadAsset });
+    const output = await flattenDocument(document, { snapshots: SNAPSHOTS });
     const content = normalizeNumbers(inflateContentStreams(output));
     // viewer rect (85,42.5)-(153,59.5); the image letterboxes to 17x17 inside
     // the 68x17 box, moving the drawn left edge to viewer x=110.5. Anchor
@@ -325,23 +276,12 @@ describe('flattenDocument across all right-angle rotations', () => {
         pageSizes: [{ w: 340, h: 170 }],
         pageGeometry: [{ width: 340, height: 170, rotation, transform, viewBox: { x: 10, y: 20, w: 170, h: 340 }, userUnit: 1 }],
         placements: [
-          { id: 'sig-1', type: 'signature', assetId: 'asset-1', pageIndex: 0, x: 0.2, y: 0.2, w: 0.3, h: 0.2 }
+          { id: 'sig-1', type: 'signature', snapshotId: 'snap-1', pageIndex: 0, x: 0.2, y: 0.2, w: 0.3, h: 0.2 }
         ],
         status: 'placed'
       };
-      const loadAsset = vi.fn<() => Promise<SignatureAsset | null>>().mockResolvedValue({
-        id: 'asset-1',
-        kind: 'signature',
-        source: 'uploaded',
-        pngBytes: PNG_BYTES,
-        width: 1,
-        height: 1,
-        label: 'Sig',
-        createdAt: 1,
-        lastUsedAt: 1
-      });
 
-      const output = await flattenDocument(document, { loadAsset });
+      const output = await flattenDocument(document, { snapshots: SNAPSHOTS });
       const content = normalizeTestNumbers(inflateContentStreams(output));
 
       // Anchor: viewer rect bottom-left (68, 68) mapped through the inverse transform.

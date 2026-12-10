@@ -36,8 +36,7 @@ import {
 import { normalizeSession } from '../lib/normalizeSession';
 import { BatchSigning } from '../lib/batchSigning';
 import type { BatchSigningPorts, ProcessFlattenOutcome } from '../lib/batchSigning';
-import { getAsset, getDateFormat } from '../db/signatures';
-import { type FlattenAssetMap } from '../pdf/assets';
+import { getDateFormat } from '../db/signatures';
 import { batchZipFileName, downloadBlob } from '../lib/files';
 import type { FlattenWorkerResponse } from '../workers/flatten.worker';
 
@@ -558,14 +557,6 @@ export function createBatchSigning(
     getDocuments: () => store.getState().session.documents,
     getSnapshots: () => store.getState().session.signatureSnapshots ?? {},
     getDateFormat: () => getDateFormat(),
-    resolveAssets: async (assetIds) => {
-      const assets: FlattenAssetMap = {};
-      for (const id of assetIds) {
-        const asset = await getAsset(id);
-        if (asset) assets[id] = asset.pngBytes;
-      }
-      return assets;
-    },
     transitionOutput: (docId, status, error, cap) =>
       store.getState().transitionDocumentOutput(docId, status, error, cap),
     processFlatten: async (request, transfers, handlers, isCancelled) => {

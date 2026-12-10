@@ -5,8 +5,6 @@ const memoryRevisions = new Map<string, number>();
 let useMemory = false;
 let storageProblem: 'unavailable' | 'upgrade-blocked' | null = null;
 
-export type SaveSessionOutcome = 'persistent' | 'memory';
-
 export function isUsingMemoryHistory() { return useMemory || memorySessions.size > 0; }
 
 /** Why IndexedDB is unavailable, when it is: a blocked schema upgrade is a
@@ -186,10 +184,12 @@ export async function listSessionCandidates(cutoff: number, limit = MAX_RETENTIO
       .map((session) => ({ id: session.id, storageRevision: memoryRevisions.get(session.id) ?? 0, updatedAt: session.updatedAt }));
   }
   const records: SessionCandidate[] = [];
+  // Walk the by-updated-at index with an exclusive upper bound instead of the
+  // whole store: a full scan deserializes every stored PDF ArrayBuffer.
   const tx = db.transaction('sessions', 'readonly');
-  let cursor = await tx.store.openCursor();
+  let cursor = await tx.store.index('by-updated-at').openCursor(IDBKeyRange.upperBound(cutoff, true));
   while (cursor && records.length < limit) {
-    if (cursor.value.updatedAt < cutoff) records.push({ id: cursor.value.id, storageRevision: recordRevision(cursor.value), updatedAt: cursor.value.updatedAt });
+    records.push({ id: cursor.value.id, storageRevision: recordRevision(cursor.value), updatedAt: cursor.value.updatedAt });
     cursor = await cursor.continue();
   }
   await tx.done;
@@ -215,38 +215,6 @@ export async function deleteIfExpired(id: string, expectedRevision: number, cuto
   await tx.done;
   dropMemory(id);
   return 'deleted';
-}
-
-/** Legacy blind writer: no production caller remains (the lifecycle commits
- *  through `commitSession`). Kept as a test fixture for storage fallback
- *  contracts; do not call from app code. */
-export async function saveSession(session: WorkSession): Promise<SaveSessionOutcome> {
-  if (session.documents.length === 0) return useMemory ? 'memory' : 'persistent';
-  const db = await getDb();
-  if (!db) {
-    memorySessions.set(session.id, session);
-    return 'memory';
-  }
-  try {
-    await db.put('sessions', session);
-    dropMemory(session.id);
-    return 'persistent';
-  } catch (error) {
-    if (!isQuotaExceeded(error)) throw error;
-    useMemory = true;
-    memorySessions.set(session.id, session);
-    return 'memory';
-  }
-}
-
-/** Legacy unguarded delete: retained only as a test cleanup fixture; guarded
- *  deletion goes through `deleteIfUnchanged`. */
-export async function clearSession(id: string): Promise<void> {
-  memorySessions.delete(id);
-  const db = await getDb();
-  if (!db) return;
-  await db.delete('sessions', id);
-  useMemory = memorySessions.size > 0;
 }
 
 /** Drops every in-memory session mirror. IndexedDB clearing stays with the

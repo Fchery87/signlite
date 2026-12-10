@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const dbMocks = vi.hoisted(() => ({
-  pruneOldSessions: vi.fn(), loadLatestSession: vi.fn(), saveSession: vi.fn(), clearSession: vi.fn(),
+  pruneOldSessions: vi.fn(), loadLatestSession: vi.fn(),
   commitSession: vi.fn(), deleteIfUnchanged: vi.fn(), isUsingMemoryHistory: vi.fn(), historyStorageProblem: vi.fn()
 }));
 const sigMocks = vi.hoisted(() => ({ hydrateSignaturePrefs: vi.fn(), isUsingMemoryStore: vi.fn() }));

@@ -189,7 +189,7 @@ test.describe('library backup reliability', () => {
   test('delayed font loading blocks typed saves until fonts verify', async ({ page }) => {
     test.setTimeout(120000);
     let fontsBlocked = true;
-    await page.route('**/fonts/*.ttf', (route) => (fontsBlocked ? route.abort() : route.continue()));
+    await page.route('**/fonts/*.woff2', (route) => (fontsBlocked ? route.abort() : route.continue()));
     await page.goto('/');
     await waitForRuntimeReady(page);
     await intakeAndOpenEditor(page);

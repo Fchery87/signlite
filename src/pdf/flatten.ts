@@ -1,22 +1,15 @@
 import { format } from 'date-fns';
 import { degrees, PDFDocument, rgb } from 'pdf-lib';
-import type { Placement, SessionDocument, SignatureAsset, SignatureSnapshotMap } from '../db/schema';
-import { getAsset, getDateFormat } from '../db/signatures';
+import type { Placement, SessionDocument, SignatureSnapshotMap } from '../db/schema';
+import { getDateFormat } from '../db/signatures';
 import { STRINGS } from '../lib/strings';
-import { collectAssetIds, type FlattenAssetMap } from './assets';
 import { normalizedToPdf, pdfPointFromViewer, viewerRectToPdf } from './coords';
 import { findUnsupportedCharacters, getEmbeddedFontBytes, layoutText, TEXT_PADDING } from './textLayout';
 import { applyExportPolicy, PdfExportPolicyError } from './exportPolicy';
 
-export { collectAssetIds };
-
-export type AssetLookup = (id: string) => Promise<SignatureAsset | null>;
-
 type FlattenOptions = {
   snapshots?: SignatureSnapshotMap;
-  assetMap?: FlattenAssetMap;
   dateFormat?: string;
-  loadAsset?: AssetLookup;
   /** One instant shared by every date in this attempt. The batch caller passes
    *  the attempt's start so a midnight crossing cannot make documents in the
    *  same batch disagree. */
@@ -38,27 +31,16 @@ export function resolvePlacementText(placement: Placement, options: FlattenOptio
 }
 
 async function resolveAssetBytes(placement: Placement, options: FlattenOptions) {
-  if (placement.snapshotId) {
-    const snapshot = options.snapshots?.[placement.snapshotId];
-    if (!snapshot) {
-      throw new Error(`Missing snapshot ${placement.snapshotId} for placement ${placement.id}`);
-    }
-    return snapshot.pngBytes;
+  // Fail closed: a signature placement without a snapshot has no bytes to
+  // draw, and silently skipping it would produce an unsigned "signed" PDF.
+  if (!placement.snapshotId) {
+    throw new Error(`Missing snapshot for placement ${placement.id}`);
   }
-
-  if (placement.assetId && options.assetMap?.[placement.assetId]) {
-    return options.assetMap[placement.assetId];
+  const snapshot = options.snapshots?.[placement.snapshotId];
+  if (!snapshot) {
+    throw new Error(`Missing snapshot ${placement.snapshotId} for placement ${placement.id}`);
   }
-
-  if (placement.assetId) {
-    const loadAsset = options.loadAsset ?? getAsset;
-    const asset = await loadAsset(placement.assetId);
-    if (asset?.pngBytes) {
-      return asset.pngBytes;
-    }
-  }
-
-  return placement.assetPngBytes ?? null;
+  return snapshot.pngBytes;
 }
 
 /** Every placement's export text in one pass, for the pre-flight coverage
