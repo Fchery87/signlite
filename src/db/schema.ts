@@ -28,7 +28,7 @@ export type SignatureSnapshotMap = Record<string, SignatureSnapshot>;
 
 export interface Placement {
   id: string;
-  type: 'signature' | 'initials' | 'date' | 'text';
+  type: 'signature' | 'initials' | 'date' | 'text' | 'check' | 'cross';
   snapshotId?: string;
   /** Legacy compatibility for sessions created before signature snapshots. */
   assetId?: string;
@@ -38,7 +38,11 @@ export interface Placement {
   y: number;
   w: number;
   h: number;
+  /** Date placements: the display format. */
   value?: string;
+  /** Date placements: the chosen effective date, ISO yyyy-MM-dd. Absent or
+   *  invalid falls back to the export attempt's instant. */
+  dateISO?: string;
   fontSize?: number;
 }
 

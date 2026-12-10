@@ -35,9 +35,22 @@ async function addTextPlacement(page: import('@playwright/test').Page, value: st
   const placed = page.getByTestId('placement-layer').getByRole('button', { name: 'Text', exact: true }).last();
   await placed.click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const input = page.locator('main input[value="Text"]').last();
-  await input.fill(value);
-  await page.keyboard.press('Tab');
+  const editor = page.locator('main textarea').last();
+  await editor.fill(value);
+  await page.keyboard.press('Escape');
+}
+
+async function addDatePlacement(page: import('@playwright/test').Page, isoDate: string, formatCycles: number) {
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  await expect(page.getByText('Date added to page.')).toBeVisible();
+  const placed = page.getByTestId('placement-layer').getByRole('button', { name: 'Date', exact: true }).last();
+  await placed.click();
+  const dateInput = page.locator('input[type="date"]');
+  await expect(dateInput).toHaveValue(/./);
+  await dateInput.fill(isoDate);
+  for (let index = 0; index < formatCycles; index += 1) {
+    await page.getByRole('button', { name: 'Cycle format' }).click();
+  }
 }
 
 async function downloadPdf(page: import('@playwright/test').Page, dir: string, name: string): Promise<string> {
@@ -59,6 +72,17 @@ test.describe('text output', () => {
     const text = await extractText(path);
     expect(text).toContain('Signed by Anya Example');
     expect(text).toContain('Second line here');
+  });
+
+  test('exports the chosen effective date, not the day of export', async ({ page }) => {
+    test.setTimeout(120000);
+    await intake(page);
+    // One cycle lands on yyyy-MM-dd from the MM/dd/yyyy default.
+    await addDatePlacement(page, '2026-01-15', 1);
+
+    const path = await downloadPdf(page, 'artifacts/readiness/R08', 'custom-date.pdf');
+    const text = await extractText(path);
+    expect(text).toContain('2026-01-15');
   });
 
   test('exports Greek and Cyrillic through the bundled font', async ({ page }) => {

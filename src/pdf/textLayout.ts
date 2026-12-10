@@ -84,7 +84,9 @@ export function bundledFontManifest() {
 export async function findUnsupportedCharacters(text: string): Promise<string[]> {
   const font = getTextFont();
   const unsupported = new Set<string>();
-  for (const char of text) {
+  // Newlines are structural (layoutText splits paragraphs on them), not
+  // drawable glyphs — scanning them would refuse every multiline export.
+  for (const char of text.replace(/\r?\n/g, '')) {
     const codePoint = char.codePointAt(0)!;
     if (!font.hasGlyphForCodePoint(codePoint) || font.glyphForCodePoint(codePoint).id === 0) {
       unsupported.add(char);
