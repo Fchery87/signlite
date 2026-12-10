@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const dbMocks = vi.hoisted(() => ({
-  pruneOldSessions: vi.fn(), loadLatestSession: vi.fn(),
+  pruneOldSessions: vi.fn(), loadLatestSession: vi.fn(), loadSession: vi.fn(),
   commitSession: vi.fn(), deleteIfUnchanged: vi.fn(), isUsingMemoryHistory: vi.fn(), historyStorageProblem: vi.fn()
 }));
 const sigMocks = vi.hoisted(() => ({ hydrateSignaturePrefs: vi.fn(), isUsingMemoryStore: vi.fn() }));
@@ -29,6 +29,7 @@ function makeSession(id = 's1', documents = 1): WorkSession {
 
 type HarnessOptions = {
   commit?: (session: WorkSession, expected: { mode: 'create' } | { mode: 'update'; storageRevision: number }) => Promise<unknown>;
+  discoverRecord?: (id: string) => Promise<{ revision: number } | null>;
   stored?: string | null;
   coordinator?: DurabilityCoordinator;
   startup?: () => Promise<{ candidate: WorkSession | null; storageAvailable: boolean; storageProblem?: 'unavailable' | 'upgrade-blocked' | null; baseRevision?: number }>;
@@ -60,11 +61,13 @@ function harness(options: HarnessOptions = {}) {
     return { status: 'missing' };
   });
   const acquireOwnership = vi.fn(options.acquireOwnership ?? (async () => ({ status: 'owned' })));
+  const discoverRecord = vi.fn(options.discoverRecord ?? (async () => null));
   const lifecycle = new ActiveSessionLifecycle({
     startup: options.startup ?? (async () => ({ candidate: null, storageAvailable: true })),
     commit: commit as never,
     deleteRecord: deleteRecord as never,
     acquireOwnership: acquireOwnership as never,
+    discoverRecord: discoverRecord as never,
     storage: {
       getItem: () => stored,
       setItem: (_key, value) => { stored = value; },
@@ -80,7 +83,7 @@ function harness(options: HarnessOptions = {}) {
     for (const callback of pending) callback();
     for (let index = 0; index < 8; index += 1) await Promise.resolve();
   };
-  return { lifecycle, commit, deleteRecord, acquireOwnership, flush, stored: () => stored, pending: () => callbacks.size, revisions };
+  return { lifecycle, commit, deleteRecord, acquireOwnership, discoverRecord, flush, stored: () => stored, pending: () => callbacks.size, revisions };
 }
 
 describe('sessionLifecycle startupAndDiscover', () => {
@@ -442,6 +445,67 @@ describe('ActiveSessionLifecycle durability', () => {
     await h.flush();
     expect(h.commit).toHaveBeenCalledTimes(1);
     expect(h.commit.mock.calls[0][0].documents[0].pdfBytes).toBe(source);
+  });
+});
+
+describe('first-conflict re-discovery retry', () => {
+  it('retries the first conflicting commit once with the re-discovered revision', async () => {
+    // Reload race: the predecessor page's write lands after this page
+    // discovered revision 1, so the first commit conflicts and the fresh
+    // token must be re-discovered before retrying.
+    const commit = vi.fn()
+      .mockResolvedValueOnce({ status: 'conflict', reason: 'changed' })
+      .mockResolvedValueOnce({ status: 'saved', storageRevision: 3 });
+    const h = harness({
+      commit,
+      discoverRecord: vi.fn().mockResolvedValue({ revision: 2 }),
+      startup: async () => ({ candidate: makeSession('raced'), storageAvailable: true, baseRevision: 1 })
+    });
+    await h.lifecycle.startup();
+    h.lifecycle.observeRevision(makeSession('raced'), 1);
+    await h.flush();
+
+    expect(h.discoverRecord).toHaveBeenCalledWith('raced');
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenLastCalledWith(expect.anything(), { mode: 'update', storageRevision: 2 });
+    expect(h.lifecycle.getState().status).toBe('saved');
+    h.lifecycle.dispose();
+  });
+
+  it('latches conflict when the retried commit conflicts again', async () => {
+    const commit = vi.fn().mockResolvedValue({ status: 'conflict', reason: 'changed' });
+    const h = harness({
+      commit,
+      discoverRecord: vi.fn().mockResolvedValue({ revision: 2 }),
+      startup: async () => ({ candidate: makeSession('contested'), storageAvailable: true, baseRevision: 1 })
+    });
+    await h.lifecycle.startup();
+    h.lifecycle.observeRevision(makeSession('contested'), 1);
+    await h.flush();
+
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(h.lifecycle.getState().status).toBe('conflict');
+    // Suppressed: later observations must not schedule further writes.
+    h.lifecycle.observeRevision(makeSession('contested'), 2);
+    await h.flush();
+    expect(commit).toHaveBeenCalledTimes(2);
+    h.lifecycle.dispose();
+  });
+
+  it('latches conflict without retrying when the record has disappeared', async () => {
+    const commit = vi.fn().mockResolvedValue({ status: 'conflict', reason: 'missing' });
+    const h = harness({
+      commit,
+      discoverRecord: vi.fn().mockResolvedValue(null),
+      startup: async () => ({ candidate: makeSession('vanished'), storageAvailable: true, baseRevision: 1 })
+    });
+    await h.lifecycle.startup();
+    h.lifecycle.observeRevision(makeSession('vanished'), 1);
+    await h.flush();
+
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(h.lifecycle.getState().status).toBe('conflict');
+    h.lifecycle.dispose();
   });
 });
 

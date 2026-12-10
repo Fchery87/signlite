@@ -1,4 +1,4 @@
-import { commitSession, deleteIfUnchanged, historyStorageProblem, isUsingMemoryHistory, loadLatestSession } from '../db/history';
+import { commitSession, deleteIfUnchanged, historyStorageProblem, isUsingMemoryHistory, loadLatestSession, loadSession } from '../db/history';
 import type { CommitExpectation, CommitResult, DeleteResult } from '../db/history';
 import { hydrateSignaturePrefs, isUsingMemoryStore } from '../db/signatures';
 import { normalizeSession } from './normalizeSession';
@@ -85,6 +85,9 @@ type LifecycleDependencies = {
   commit: (session: WorkSession, expected: CommitExpectation) => Promise<CommitResult>;
   deleteRecord: (id: string, expectedRevision: number) => Promise<DeleteResult>;
   acquireOwnership: (id: string) => Promise<OwnershipResult>;
+  /** Reads one record's storage revision without normalizing it. Used to
+   *  refresh the optimistic-concurrency token after a commit conflict. */
+  discoverRecord: (id: string) => Promise<{ revision: number } | null>;
   storage: LifecycleStorage | null;
   schedule: (callback: () => void, delay: number) => number;
   cancel: (handle: number) => void;
@@ -130,6 +133,9 @@ export class ActiveSessionLifecycle {
   private baseRevision: number | null = null;
   private baseRevisionFor: string | null = null;
   private suppressed = false;
+  /** One bounded conflict retry per page instance: the dominant cause of a
+   *  first-save conflict is our own predecessor page losing a reload race. */
+  private conflictRetryUsed = false;
   private ownershipRelease: (() => Promise<void>) | null = null;
   private originParticipationRelease: (() => Promise<void>) | null = null;
   private authorityFor: string | null = null;
@@ -162,6 +168,7 @@ export class ActiveSessionLifecycle {
     // dispose() or autosave stays dead for the life of the tab.
     this.disposed = false;
     this.suppressed = false;
+    this.conflictRetryUsed = false;
     const result = await this.deps.startup();
     if (this.disposed) return;
     const mode: DurabilityState['mode'] = result.storageAvailable ? 'persistent' : 'memory';
@@ -232,6 +239,7 @@ export class ActiveSessionLifecycle {
     const authority: SessionAuthority = result.status === 'owned' ? 'owner' : result.status === 'contended' ? 'read-only' : 'optimistic';
     this.authorityFor = id;
     this.suppressed = false;
+    this.conflictRetryUsed = false;
     // A storage token belongs to the record it was read from. A different
     // session id starts with no record: its first save creates one.
     if (this.baseRevisionFor !== id) {
@@ -393,7 +401,7 @@ export class ActiveSessionLifecycle {
     this.update({ durableRevision: Math.max(revision, this.state.durableRevision ?? 0), status });
   }
 
-  private async persist(session: WorkSession, revision: number, generation: number) {
+  private async persist(session: WorkSession, revision: number, generation: number): Promise<void> {
     const expected: CommitExpectation = this.baseRevisionFor === session.id && this.baseRevision !== null
       ? { mode: 'update', storageRevision: this.baseRevision }
       : { mode: 'create' };
@@ -402,6 +410,19 @@ export class ActiveSessionLifecycle {
       if (this.disposed) return;
       this.inFlightRevision = null;
       if (result.status === 'conflict') {
+        // A reload can race our own predecessor page: its in-flight write
+        // lands between this page's discovery and the first commit, so the
+        // guarded commit refuses a token that was stale on arrival. One
+        // bounded re-discovery refreshes the token and retries; a conflict
+        // that survives the retry is a real second writer and stays latched.
+        if (!this.conflictRetryUsed) {
+          this.conflictRetryUsed = true;
+          const fresh = await this.deps.discoverRecord(session.id).catch(() => null);
+          if (fresh !== null && this.baseRevisionFor === session.id && !this.disposed) {
+            this.baseRevision = fresh.revision;
+            return await this.persist(session, revision, generation);
+          }
+        }
         this.suppressed = true;
         this.update({ status: 'conflict', warning: this.state.warning ?? CONFLICT_WARNING });
         return;
@@ -456,6 +477,10 @@ export function createActiveSessionLifecycle(): ActiveSessionLifecycle {
     commit: commitSession,
     deleteRecord: deleteIfUnchanged,
     acquireOwnership: acquireSessionOwnership,
+    discoverRecord: async (id) => {
+      const record = await loadSession(id);
+      return record.status === 'found' ? { revision: record.storageRevision } : null;
+    },
     storage: typeof localStorage === 'undefined' ? null : localStorage,
     schedule: (callback, delay) => window.setTimeout(callback, delay),
     cancel: (handle) => window.clearTimeout(handle),
