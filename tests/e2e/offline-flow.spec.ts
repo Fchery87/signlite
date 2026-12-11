@@ -64,6 +64,7 @@ test('complete signing flow works offline once ready', async ({ page }) => {
     mimeType: 'image/png',
     buffer: SAMPLE_UPLOAD_PNG
   });
+  await page.getByRole('dialog', { name: 'Upload signature' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('upload-offline', { exact: true })).toBeVisible();
 
   // Placement and autosave work offline; durability stays honest.

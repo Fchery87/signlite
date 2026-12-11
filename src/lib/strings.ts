@@ -177,7 +177,26 @@ export const STRINGS = {
     drawSaved: 'Signature saved.',
     initialsSaved: 'Initials saved.',
     saveFailed: 'Could not save this signature.',
-    uploadFailed: 'Could not save this image.'
+    uploadFailed: 'Could not save this image.',
+    inks: {
+      label: 'Ink',
+      charcoal: 'Charcoal',
+      fountainBlue: 'Fountain Blue',
+      archivalNavy: 'Archival Navy',
+      weight: 'Stroke weight',
+      weightFine: 'Fine',
+      weightMedium: 'Medium',
+      weightBold: 'Bold'
+    },
+    uploadTitle: 'Upload signature',
+    uploadInitialsTitle: 'Upload initials',
+    uploadGuidance: 'PNG or JPEG, up to 10 MB. EXIF data is removed on save.',
+    uploadPreviewAlt: 'Upload preview',
+    uploadEmpty: 'Choose an image to preview.',
+    uploadDecodeFailed: 'Could not read this image.',
+    removeBackground: 'Remove white paper background',
+    removeBackgroundNote: 'Light paper pixels become transparent.',
+    backgroundSensitivity: 'Sensitivity'
   },
   batch: {
     readyForDownload: (count: number) => `${count} document${count === 1 ? '' : 's'} ready for zip download.`,

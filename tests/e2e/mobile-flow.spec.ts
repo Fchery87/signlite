@@ -21,6 +21,7 @@ test('completes a signing flow on a narrow screen', async ({ page }) => {
     mimeType: 'image/png',
     buffer: SAMPLE_UPLOAD_PNG
   });
+  await page.getByRole('dialog', { name: 'Upload signature' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByAltText('mobile-signature')).toBeVisible();
 
   await page.getByRole('button', { name: 'More actions for mobile-doc.pdf' }).click();

@@ -5,7 +5,7 @@ import { STRINGS } from '../../lib/strings';
 import { bufferToObjectUrl } from '../library/canvas';
 import { DrawPad } from '../library/DrawPad';
 import { TypePad } from '../library/TypePad';
-import { uploadSignatureFile } from '../library/uploadSignatureFile';
+import { UploadPad } from '../library/UploadPad';
 import { Button, Modal } from '../ui';
 
 type SignatureDockProps = {
@@ -32,6 +32,7 @@ export function SignatureDock({ assets, selected, onSelect, onRefresh, onToast }
   const [chooseOpen, setChooseOpen] = useState(false);
   const [drawOpen, setDrawOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const choose = async (assetId: string) => {
@@ -40,18 +41,12 @@ export function SignatureDock({ assets, selected, onSelect, onRefresh, onToast }
     await touchAsset(assetId);
   };
 
-  const upload = async (file: File | null) => {
+  const upload = (file: File | null) => {
     if (!file) return;
-    const result = await uploadSignatureFile(file);
-    if (!result.ok) {
-      onToast(result.message);
-      if (uploadRef.current) uploadRef.current.value = '';
-      return;
-    }
-    onSelect(result.asset.id);
-    await onRefresh();
-    onToast(STRINGS.library.imageSaved);
+    // The dedicated Upload Signature modal previews, optionally removes the
+    // paper background, and saves when confirmed.
     if (uploadRef.current) uploadRef.current.value = '';
+    setUploadFile(file);
   };
 
   return (
@@ -111,7 +106,7 @@ export function SignatureDock({ assets, selected, onSelect, onRefresh, onToast }
         hidden
         type="file"
         accept="image/png,image/jpeg"
-        onChange={(event) => void upload(event.target.files?.[0] ?? null)}
+        onChange={(event) => upload(event.target.files?.[0] ?? null)}
       />
 
       <Modal open={chooseOpen} title={STRINGS.queue.chooseSignature} onClose={() => setChooseOpen(false)}>
@@ -136,6 +131,16 @@ export function SignatureDock({ assets, selected, onSelect, onRefresh, onToast }
 
       <DrawPad open={drawOpen} onClose={() => setDrawOpen(false)} onSaved={() => void onRefresh()} onToast={onToast} />
       <TypePad open={typeOpen} onClose={() => setTypeOpen(false)} onSaved={() => void onRefresh()} onToast={onToast} />
+      <UploadPad
+        open={Boolean(uploadFile)}
+        file={uploadFile}
+        onClose={() => setUploadFile(null)}
+        onSaved={(asset) => {
+          onSelect(asset.id);
+          void onRefresh();
+        }}
+        onToast={onToast}
+      />
     </aside>
   );
 }

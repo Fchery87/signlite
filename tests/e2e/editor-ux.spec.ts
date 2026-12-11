@@ -17,6 +17,7 @@ test('editor hierarchy, tools, placement controls and navigation remain usable a
   await expect(page.getByRole('button', { name: /^Page 2/ })).toHaveAttribute('aria-current', 'page');
   await navigation.getByRole('button', { name: 'Previous page' }).click();
   await page.locator('input[accept="image/png,image/jpeg"]').setInputFiles({ name: 'Review signature.png', mimeType: 'image/png', buffer: SAMPLE_UPLOAD_PNG });
+  await page.getByRole('dialog', { name: 'Upload signature' }).getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Review signature', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /Click.*page.*place|click.*place|Tap.*place/i })).toBeVisible();
   const layer = page.getByTestId('placement-layer').first();

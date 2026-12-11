@@ -59,6 +59,7 @@ test('cancelling an armed library preview leaves existing placements unchanged',
   const layer = page.getByTestId('placement-layer');
   await expect(layer.getByRole('button', { name: 'Text', exact: true })).toHaveCount(1);
   await page.locator('input[accept="image/png,image/jpeg"]').setInputFiles({ name: 'arm-only.png', mimeType: 'image/png', buffer: SAMPLE_UPLOAD_PNG });
+  await page.getByRole('dialog', { name: 'Upload signature' }).getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'arm-only', exact: true }).click();
   const armedStatus = page.getByRole('status').filter({ hasText: 'Click or tap a page to place your signature.' });
   await expect(armedStatus).toBeVisible();

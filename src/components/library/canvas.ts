@@ -4,12 +4,80 @@ const PNG_TYPE = 'image/png';
 
 export type DrawStroke = Array<{ x: number; y: number; pressure?: number }>;
 
+/** Structural RGBA bitmap, so pure pixel helpers stay testable without the
+ *  DOM `ImageData` constructor. */
+export type RgbaImage = { data: Uint8ClampedArray; width: number; height: number };
+
+/** One quadratic Bézier piece of a smoothed stroke: the curve runs from
+ *  `from` (bent by `control`) to `to`, drawn at `width`. */
+export type BezierSegment = {
+  from: { x: number; y: number };
+  control: { x: number; y: number };
+  to: { x: number; y: number };
+  width: number;
+};
+
 function pointWidth(point: DrawStroke[number], base: number) {
   return typeof point.pressure === 'number' &&
     Number.isFinite(point.pressure) &&
     point.pressure > 0
     ? base * (0.35 + Math.min(1, point.pressure) * 1.3)
     : base;
+}
+
+function finiteStrokePoints(stroke: DrawStroke): DrawStroke {
+  return (Array.isArray(stroke) ? stroke : []).filter(
+    (point) => point && Number.isFinite(point.x) && Number.isFinite(point.y)
+  );
+}
+
+function midpoint(
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): { x: number; y: number } {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Smooths a raw polyline into midpoint quadratic Bézier segments: each
+ *  segment bends around an input vertex and lands on the midpoint to the
+ *  next vertex, so consecutive segments join with matching tangents instead
+ *  of hard polyline corners. Endpoints are preserved exactly, pen-pressure
+ *  width variation is carried over per segment, and a single point becomes
+ *  one dot segment. Pure: no canvas is touched. */
+export function computeBezierSegments(
+  points: DrawStroke,
+  baseWidth = 6
+): BezierSegment[] {
+  const clean = finiteStrokePoints(points);
+  if (clean.length === 0) return [];
+  if (clean.length === 1) {
+    return [
+      {
+        from: clean[0],
+        control: clean[0],
+        to: clean[0],
+        width: pointWidth(clean[0], baseWidth)
+      }
+    ];
+  }
+  const segments: BezierSegment[] = [];
+  let from = clean[0];
+  let previous = clean[0];
+  for (let index = 1; index < clean.length; index += 1) {
+    const vertex = clean[index];
+    const isLast = index === clean.length - 1;
+    const control = isLast ? midpoint(from, vertex) : vertex;
+    const to = isLast ? vertex : midpoint(vertex, clean[index + 1]);
+    segments.push({
+      from,
+      control,
+      to,
+      width: (pointWidth(previous, baseWidth) + pointWidth(vertex, baseWidth)) / 2
+    });
+    from = to;
+    previous = vertex;
+  }
+  return segments;
 }
 
 export async function canvasToPngBytes(
@@ -78,33 +146,33 @@ export function renderStrokes(
 ) {
   const context = canvas.getContext('2d');
   if (!context) return;
+  const baseWidth = options.lineWidth ?? 6;
   context.clearRect(0, 0, canvas.width, canvas.height);
-  context.strokeStyle = options.strokeStyle ?? '#111827';
-  context.lineWidth = options.lineWidth ?? 6;
+  context.strokeStyle = options.strokeStyle ?? '#141413';
+  context.lineWidth = baseWidth;
   context.lineCap = 'round';
   context.lineJoin = 'round';
 
   for (const stroke of strokes) {
     // A malformed stroke must never take the whole app down with it.
     if (!Array.isArray(stroke) || stroke.length === 0) continue;
-    const points = stroke.filter(
-      (point) => point && Number.isFinite(point.x) && Number.isFinite(point.y)
-    );
-    for (let index = 0; index < Math.max(1, points.length - 1); index += 1) {
-      const from = points[index];
-      if (!from) continue;
-      const to = points[index + 1] ?? from;
-      const stationary = to.x === from.x && to.y === from.y;
-      context.lineWidth =
-        (pointWidth(from, options.lineWidth ?? 6) +
-          pointWidth(to, options.lineWidth ?? 6)) /
-        2;
+    for (const segment of computeBezierSegments(stroke, baseWidth)) {
+      context.lineWidth = segment.width;
       context.beginPath();
-      context.moveTo(from.x, from.y);
-      context.lineTo(
-        to.x + (stationary ? 0.1 : 0),
-        to.y + (stationary ? 0.1 : 0)
-      );
+      context.moveTo(segment.from.x, segment.from.y);
+      const stationary =
+        segment.from.x === segment.to.x && segment.from.y === segment.to.y;
+      if (stationary) {
+        // A zero-length stroke draws nothing without a nudge: tap = dot.
+        context.lineTo(segment.to.x + 0.1, segment.to.y + 0.1);
+      } else {
+        context.quadraticCurveTo(
+          segment.control.x,
+          segment.control.y,
+          segment.to.x,
+          segment.to.y
+        );
+      }
       context.stroke();
     }
   }
@@ -113,7 +181,8 @@ export function renderStrokes(
 export function renderTypedTextToCanvas(
   text: string,
   fontFamily: string,
-  kind: 'signature' | 'initials'
+  kind: 'signature' | 'initials',
+  options: { fillStyle?: string } = {}
 ): HTMLCanvasElement {
   const scale = 2;
   const canvas = document.createElement('canvas');
@@ -136,10 +205,77 @@ export function renderTypedTextToCanvas(
   }
   nextContext.clearRect(0, 0, width, height);
   nextContext.font = `${fontSize * scale}px ${fontFamily}`;
-  nextContext.fillStyle = '#111827';
+  nextContext.fillStyle = options.fillStyle ?? '#141413';
   nextContext.textBaseline = 'middle';
   nextContext.fillText(text, 24 * scale, height / 2);
   return trimCanvas(canvas) ?? canvas;
+}
+
+/** Rec. 709 perceived luminance of one RGBA pixel. */
+function pixelLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Converts light paper pixels to transparency: every pixel whose perceived
+ *  luminance is at or above `cutoff` gets alpha 0; darker ink pixels keep
+ *  their color and alpha. Pure: returns a new bitmap, never mutates input. */
+export function removeLightBackground(
+  image: RgbaImage,
+  cutoff: number
+): RgbaImage {
+  const data = new Uint8ClampedArray(image.data);
+  for (let index = 0; index < data.length; index += 4) {
+    if (data[index + 3] === 0) continue;
+    if (
+      pixelLuminance(data[index], data[index + 1], data[index + 2]) >= cutoff
+    ) {
+      data[index + 3] = 0;
+    }
+  }
+  return { data, width: image.width, height: image.height };
+}
+
+/** Whether every pixel of the bitmap is fully opaque (no alpha channel in
+ *  use), which decides the default for background removal. */
+export function imageIsOpaque(image: RgbaImage): boolean {
+  for (let index = 3; index < image.data.length; index += 4) {
+    if (image.data[index] !== 255) return false;
+  }
+  return true;
+}
+
+/** Sensitivity slider bounds and default for the luminance cutoff. */
+export const LUMINANCE_CUTOFF_MIN = 128;
+export const LUMINANCE_CUTOFF_MAX = 250;
+export const LUMINANCE_CUTOFF_DEFAULT = 200;
+
+/** Builds the savable upload canvas: a fresh copy of the decoded image with
+ *  optional luminance-to-alpha background removal applied. Returns null when
+ *  no 2d context is available; the caller keeps Save disabled. */
+export function compositeUploadCanvas(
+  source: HTMLCanvasElement,
+  removeBackground: boolean,
+  cutoff: number
+): HTMLCanvasElement | null {
+  const context = source.getContext('2d');
+  if (!context) return null;
+  let image: RgbaImage = context.getImageData(
+    0,
+    0,
+    source.width,
+    source.height
+  );
+  if (removeBackground) image = removeLightBackground(image, cutoff);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const nextContext = canvas.getContext('2d');
+  if (!nextContext) return null;
+  const target = nextContext.createImageData(image.width, image.height);
+  target.data.set(image.data);
+  nextContext.putImageData(target, 0, 0);
+  return canvas;
 }
 
 export async function imageFileToCanvas(
