@@ -64,12 +64,40 @@ const savedSignature = {
 describe('session store', () => {
   beforeEach(resetStore);
 
-  it('adds documents and switches to the document queue', () => {
+  it('opens a single document added to an empty session directly in the editor', () => {
     sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-1')]);
 
     const state = sessionStoreTestHarness.getState();
-    expect(state.view).toBe('queue');
+    expect(state.view).toBe('editor');
+    expect(state.selectedDocumentId).toBe('doc-1');
     expect(state.session.documents).toHaveLength(1);
+  });
+
+  it('sends two or more documents added to an empty session to the queue', () => {
+    sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-1'), makeDocument('doc-2')]);
+
+    const state = sessionStoreTestHarness.getState();
+    expect(state.view).toBe('queue');
+    expect(state.session.documents).toHaveLength(2);
+  });
+
+  it('preserves the queue view when documents are added from the queue', () => {
+    sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-1'), makeDocument('doc-2')]);
+    expect(sessionStoreTestHarness.getState().view).toBe('queue');
+
+    sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-3')]);
+    expect(sessionStoreTestHarness.getState().view).toBe('queue');
+  });
+
+  it('preserves the editor view and selection when documents are added from the editor', () => {
+    sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-1')]);
+    expect(sessionStoreTestHarness.getState().view).toBe('editor');
+
+    sessionStoreTestHarness.getState().addDocuments([makeDocument('doc-2')]);
+    const state = sessionStoreTestHarness.getState();
+    expect(state.view).toBe('editor');
+    expect(state.selectedDocumentId).toBe('doc-1');
+    expect(state.session.documents).toHaveLength(2);
   });
 
   it('applies one saved signature to selected documents and moves between queue and editor', async () => {
