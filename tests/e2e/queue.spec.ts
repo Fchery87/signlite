@@ -19,7 +19,10 @@ test('uploads a signature, replaces existing placements, and reorders the queue'
     mimeType: 'image/png',
     buffer: SAMPLE_UPLOAD_PNG
   });
-  await expect(page.getByAltText('queue-upload')).toBeVisible();
+  await expect(page.getByAltText('Upload preview')).toBeVisible();
+  // UploadPad saves explicitly: preview, then Save stores the transparent PNG.
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Signature saved.')).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select doc-one.pdf' }).click();
   await page.getByRole('checkbox', { name: 'Select doc-two.pdf' }).click();
