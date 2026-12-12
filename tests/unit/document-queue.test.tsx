@@ -115,6 +115,17 @@ describe('DocumentQueue', () => {
     expect(screen.queryByText('doc-1.pdf')).not.toBeInTheDocument();
   });
 
+  it('flags documents that already contain a digital signature', () => {
+    reset([
+      makeDocument('doc-plain'),
+      { ...makeDocument('doc-signed'), hasExistingDigitalSignature: true }
+    ]);
+    render(<DocumentQueue onToast={vi.fn()} />);
+    const tag = screen.getByTestId('existing-signature-tag');
+    expect(tag).toHaveTextContent('Existing digital signature');
+    expect(tag).toHaveClass('text-warning');
+  });
+
   it('moves a document with Alt plus Arrow Down', async () => {
     render(<DocumentQueue onToast={vi.fn()} />);
     await screen.findByText('doc-1.pdf');

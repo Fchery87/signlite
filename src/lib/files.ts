@@ -60,6 +60,65 @@ export function getFileValidationError(
   return null;
 }
 
+// ─── Existing digital-signature detection ────────────────────────────
+
+const SLASH = 0x2f;
+const SIG_NAME = [0x53, 0x69, 0x67]; // "Sig"
+const PDF_WHITESPACE = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
+
+function matchesName(bytes: Uint8Array, start: number, name: string): boolean {
+  for (let offset = 0; offset < name.length; offset += 1) {
+    if (bytes[start + offset] !== name.charCodeAt(offset)) return false;
+  }
+  return true;
+}
+
+/** True when `start` sits on `/Sig` — the name itself, not a longer name such
+ *  as /SigFlags that merely begins with it. */
+function isSigName(bytes: Uint8Array, start: number): boolean {
+  if (!matchesName(bytes, start, 'Sig')) return false;
+  const next = bytes[start + SIG_NAME.length];
+  return next === undefined || !((next >= 0x41 && next <= 0x5a) || (next >= 0x61 && next <= 0x7a));
+}
+
+/** True when `<name>` at `nameEnd` is followed (after optional whitespace —
+ *  PDF lets `/` sit directly against the previous name) by `/Sig`. */
+function followedBySigName(bytes: Uint8Array, nameEnd: number): boolean {
+  let cursor = nameEnd;
+  let gap = 0;
+  while (cursor < bytes.length && PDF_WHITESPACE.has(bytes[cursor]) && gap < 4) {
+    cursor += 1;
+    gap += 1;
+  }
+  if (bytes[cursor] !== SLASH) return false;
+  return isSigName(bytes, cursor + 1);
+}
+
+/**
+ * Read-only, bounded scan for existing AcroForm digital-signature structures.
+ *
+ * Signature fields are spelled `/FT /Sig`, and signature dictionaries carry
+ * `/Type /Sig`; both exact pairs are looked for at the byte level, so the scan
+ * needs no parse and can never mutate the source bytes. Compressed object
+ * streams can hide those names, so the result is a best-effort warning, never
+ * a verification. Inputs are bounded by MAX_FILE_SIZE at intake validation,
+ * and every failure path (including empty or truncated bytes) reads as false.
+ */
+export function inspectPdfForSignature(bytes: ArrayBuffer): boolean {
+  try {
+    const view = new Uint8Array(bytes);
+    const limit = Math.min(view.length, MAX_FILE_SIZE);
+    for (let index = 0; index < limit; index += 1) {
+      if (view[index] !== SLASH) continue;
+      if (matchesName(view, index + 1, 'FT') && followedBySigName(view, index + 3)) return true;
+      if (matchesName(view, index + 1, 'Type') && followedBySigName(view, index + 5)) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function createSessionDocument(file: File, options: CreateSessionDocumentOptions = {}): Promise<SessionDocument> {
   const pdfBytes = await file.arrayBuffer();
   let pdf;
@@ -121,6 +180,8 @@ export async function createSessionDocument(file: File, options: CreateSessionDo
       pageCount: pdf.numPages,
       pageSizes,
       pageGeometry,
+      // Read-only byte scan of the source; never mutates pdfBytes.
+      hasExistingDigitalSignature: inspectPdfForSignature(pdfBytes),
       placements: [],
       status: 'pending'
     };

@@ -287,6 +287,27 @@ describe('editor view', () => {
     expect(input).toHaveAttribute('multiple');
   });
 
+  it('does not show an existing-signature notice for clean documents', () => {
+    render(<EditorView onToast={() => {}} />);
+    expect(screen.queryByTestId('existing-signature-notice')).not.toBeInTheDocument();
+  });
+
+  it('warns that export invalidates an existing digital signature and the notice is dismissible', () => {
+    const withSignature = sessionStoreTestHarness.getState().session.documents[0]!;
+    sessionStoreTestHarness.setState({
+      session: {
+        ...sessionStoreTestHarness.getState().session,
+        documents: [{ ...withSignature, hasExistingDigitalSignature: true }]
+      }
+    });
+    render(<EditorView onToast={() => {}} />);
+
+    const notice = screen.getByTestId('existing-signature-notice');
+    expect(notice).toHaveTextContent('invalidates');
+    fireEvent.click(screen.getByRole('button', { name: STRINGS.buttons.dismiss }));
+    expect(screen.queryByTestId('existing-signature-notice')).not.toBeInTheDocument();
+  });
+
   it('disables mutation controls while keeping page and zoom navigation available', async () => {
     render(<EditorView onToast={() => {}} />);
     await waitFor(() => expect(intersectionObservers.length).toBeGreaterThanOrEqual(2));

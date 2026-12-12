@@ -11,6 +11,10 @@ test('completes a signing flow on a narrow screen', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: await createSamplePdf()
   });
+  // Single-document intake opens the editor directly (AC-5.1); step back to
+  // the queue, which is the surface this scenario exercises.
+  await page.getByTestId('placement-layer').first().waitFor({ state: 'visible', timeout: 60000 });
+  await page.getByRole('button', { name: 'All documents' }).click();
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible({ timeout: 60000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 

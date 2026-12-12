@@ -61,7 +61,9 @@ export const STRINGS = {
     chooseFiles: 'Choose files',
     loadingTitle: 'Loading files…',
     loading: 'Loading…',
-    loaded: (pageCount: number) => `Ready, ${pageCount} page${pageCount === 1 ? '' : 's'}.`
+    loaded: (pageCount: number) => `Ready, ${pageCount} page${pageCount === 1 ? '' : 's'}.`,
+    awaitingRuntime: 'Preparing runtime…',
+    runtimeBlocked: 'The signing runtime failed to prepare. Retry preparation, then drop the files again.'
   },
   resumePrompt: 'Resume last session?',
   startFresh: 'Start fresh',
@@ -137,7 +139,8 @@ export const STRINGS = {
     invalidDropPayload: 'That item cannot be placed here.',
     stampedOnEveryPage: (label: string, count: number) => `${label} placed on ${count} other page${count === 1 ? '' : 's'}.`,
     stampNoOtherPages: 'Already on every page.',
-    stampFailed: 'Could not place this on every page.'
+    stampFailed: 'Could not place this on every page.',
+    existingSignatureNotice: 'This PDF contains an existing digital signature. Exporting a flattened copy invalidates it.'
   },
   loading: {
     editor: 'Loading editor…',
@@ -300,7 +303,8 @@ export const STRINGS = {
     type: 'Type',
     upload: 'Upload',
     localOnly: 'Local only',
-    localNote: 'Files stay on this device.'
+    localNote: 'Files stay on this device.',
+    existingSignatureTag: 'Existing digital signature'
   },
   announcements: {
     placedOnPage: (label: string, pageNumber: number) => `${label} placed on page ${pageNumber}.`

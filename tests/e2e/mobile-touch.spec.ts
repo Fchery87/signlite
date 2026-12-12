@@ -67,9 +67,10 @@ test('touch draw, place, move, resize, edit, navigate and download after offline
   await context.setOffline(true);
   await page.reload();
   await waitForRuntimeReady(page);
-  await page.locator('input[accept="application/pdf"]').setInputFiles({
-    name: 'touch-contract.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Touch signing', 2)
-  });
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    { name: 'touch-contract.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Touch signing', 2) },
+    { name: 'touch-contract-2.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Touch signing 2', 2) }
+  ]);
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Draw', exact: true }).tap();
   const pad = page.getByRole('dialog');
@@ -138,7 +139,10 @@ test('drawing actions remain reachable in short landscape windows', async ({ pag
   await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/');
   await waitForRuntimeReady(page);
-  await page.locator('input[accept="application/pdf"]').setInputFiles({ name: 'landscape.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Landscape', 1) });
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    { name: 'landscape.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Landscape', 1) },
+    { name: 'landscape-2.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Landscape2', 1) }
+  ]);
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Draw', exact: true }).tap();
   const dialog = page.getByRole('dialog');

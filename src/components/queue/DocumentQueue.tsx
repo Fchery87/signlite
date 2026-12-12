@@ -342,6 +342,14 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
                         >
                           {document.fileName}
                         </button>
+                        {document.hasExistingDigitalSignature ? (
+                          <span
+                            data-testid="existing-signature-tag"
+                            className="mt-1 inline-flex w-fit items-center whitespace-nowrap border border-warning/30 bg-warning-subtle px-1.5 py-0.5 text-caption text-warning"
+                          >
+                            {STRINGS.queue.existingSignatureTag}
+                          </span>
+                        ) : null}
                         {document.batchError ? <p className="mt-0.5 text-caption text-danger">{document.batchError}</p> : null}
                         {document.needsReviewReason ? <p className="mt-0.5 text-caption text-warning">{document.needsReviewReason}</p> : null}
                       </td>

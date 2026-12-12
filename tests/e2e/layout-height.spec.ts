@@ -31,6 +31,10 @@ test('desktop shell fills the viewport without page scrolling on every view', as
       mimeType: 'application/pdf',
       buffer: await createBatchPdf('Shell height', 4)
     });
+    // Single-document intake opens the editor directly (AC-5.1); step back to
+    // the queue for its layout assertions.
+    await page.getByTestId('placement-layer').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.getByRole('button', { name: 'All documents' }).click();
     await page.getByRole('heading', { name: 'Documents', exact: true }).waitFor({ timeout: 60000 });
 
     // Queue: the footer stays at the viewport edge instead of below the fold.
@@ -73,6 +77,10 @@ test('phone editor scrolls naturally and keeps horizontal containment', async ({
     mimeType: 'application/pdf',
     buffer: await createBatchPdf('Shell phone', 3)
   });
+  // Single-document intake opens the editor directly (AC-5.1); step back to
+  // the queue for its layout assertions.
+  await page.getByTestId('placement-layer').first().waitFor({ state: 'visible', timeout: 60000 });
+  await page.getByRole('button', { name: 'All documents' }).click();
   await page.getByRole('heading', { name: 'Documents', exact: true }).waitFor({ timeout: 60000 });
   await openQueuedDocument(page, 'shell-phone.pdf');
 

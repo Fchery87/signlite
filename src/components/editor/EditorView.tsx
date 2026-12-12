@@ -125,6 +125,9 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
   const [pagesOpen, setPagesOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  // Documents whose existing-signature notice the user dismissed; per document
+  // so switching targets shows its own notice again.
+  const [dismissedSignatureNotices, setDismissedSignatureNotices] = useState<ReadonlySet<string>>(() => new Set());
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const addPdfsRef = useRef<HTMLInputElement>(null);
@@ -418,6 +421,9 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
     return null;
   }
 
+  const showSignatureNotice = selectedDocument.hasExistingDigitalSignature === true
+    && !dismissedSignatureNotices.has(selectedDocument.docId);
+
   const editorHint = armedSignature
     ? `Click or tap a page to place your ${placementLabel(armedSignature.kind).toLowerCase()}.`
     : isDownloading
@@ -465,6 +471,22 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
         </div>
         {appUtilities ? <div className="flex shrink-0 items-center gap-3">{appUtilities}</div> : null}
       </header>
+      {showSignatureNotice ? (
+        <div
+          role="status"
+          data-testid="existing-signature-notice"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-warning/30 bg-warning-subtle px-4 py-2 text-body text-warning sm:px-6"
+        >
+          <p className="min-w-0">{STRINGS.editor.existingSignatureNotice}</p>
+          <Button
+            variant="ghost"
+            className="shrink-0 px-2 text-warning"
+            onClick={() => setDismissedSignatureNotices((current) => new Set(current).add(selectedDocument.docId))}
+          >
+            {STRINGS.buttons.dismiss}
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-1 flex-col p-2 pb-32 sm:p-3 lg:min-h-0 lg:pb-3">
       <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[168px_minmax(0,1fr)_256px] xl:grid-cols-[184px_minmax(0,1fr)_288px]">
         <EditorPanel open={pagesOpen} title={STRINGS.editor.pagesTitle} onClose={() => setPagesOpen(false)}>
