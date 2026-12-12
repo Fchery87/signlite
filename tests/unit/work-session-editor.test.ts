@@ -10,6 +10,8 @@ import {
   pastePlacement,
   previewApplyToAll,
   confirmApplyToAll,
+  previewApplyPreset,
+  confirmApplyPreset,
   stampPlacementOnEveryPage,
   removeDocument,
   removePlacement,
@@ -952,4 +954,134 @@ describe('WorkSessionEditor.addSignaturePlacement', () => {
     expect(replayed.session.documents[2]?.placements[0]?.id).toBe('incompatible-old');
   });
 
+});
+
+// ─── Last-page anchoring (ticket 06, AC-6.2/6.3) ────────────────────────────
+
+describe('apply-to-all last-page anchoring', () => {
+  function templateWithFinalPagePlacements(): WorkSession {
+    const doc = makeDoc('tpl', 2);
+    doc.placements = [
+      { id: 'sig', type: 'signature', snapshotId: 'tpl-snap', pageIndex: 1, x: 0.1, y: 0.1, w: 0.3, h: 0.1 },
+      { id: 'date', type: 'date', pageIndex: 0, x: 0.1, y: 0.5, w: 0.25, h: 0.06, value: 'yyyy-MM-dd', anchor: 'last' }
+    ];
+    const session = makeSession([doc, makeDoc('target5', 5)]);
+    session.signatureSnapshots = { 'tpl-snap': { id: 'tpl-snap', kind: 'signature', pngBytes: new Uint8Array([1]).buffer, width: 200, height: 80 } };
+    return session;
+  }
+
+  it('maps final-page and last-anchored placements to each target final page without review', () => {
+    const session = templateWithFinalPagePlacements();
+    const preview = previewApplyToAll(session, session.updatedAt, 'tpl', 'last');
+    expect(preview).not.toBeNull();
+    const target = preview!.targets[0]!;
+    expect(target.compatible).toBe(true);
+    expect(target.mappedLastPage).toBe(4);
+
+    const state = {
+      session, history: emptyHistory(), selectedDocumentId: null,
+      selectedPlacementId: null, copiedPlacement: null
+    };
+    const result = confirmApplyToAll(state, session.updatedAt, 'tpl', preview!);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const applied = result.session.documents.find((doc) => doc.docId === 'target5')!;
+    const sig = applied.placements.find((placement) => placement.type === 'signature')!;
+    const date = applied.placements.find((placement) => placement.type === 'date')!;
+    // Both the source-final-page signature and the last-anchored date track
+    // the 5-page target's final page (index 4) under fresh placement ids.
+    expect(sig.pageIndex).toBe(4);
+    expect(date.pageIndex).toBe(4);
+    expect(applied.needsReviewReason).toBeUndefined();
+  });
+
+  it('flags fixed-mode overflow as needs review and skips the target safely', () => {
+    const short = makeDoc('short-target', 1);
+    const session = templateWithFinalPagePlacements();
+    session.documents = [session.documents[0]!, makeDoc('target5', 5), short];
+    const state = {
+      session, history: emptyHistory(), selectedDocumentId: null,
+      selectedPlacementId: null, copiedPlacement: null
+    };
+    const preview = previewApplyToAll(session, session.updatedAt, 'tpl', 'fixed');
+    const flagged = preview!.targets.find((target) => target.docId === 'short-target')!;
+    expect(flagged.compatible).toBe(false);
+    expect(flagged.needsReviewReason).toBeTruthy();
+
+    const result = confirmApplyToAll(state, session.updatedAt, 'tpl', preview!);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const skipped = result.session.documents.find((doc) => doc.docId === 'short-target')!;
+    expect(skipped.placements).toHaveLength(0);
+    expect(skipped.needsReviewReason).toBeTruthy();
+    expect(result.appliedDocIds).toContain('target5');
+    expect(result.needsReviewDocIds).toContain('short-target');
+  });
+});
+
+// ─── Placement Presets (ticket 06, AC-6.4) ──────────────────────────────────
+
+describe('preset application', () => {
+  const PRESET = {
+    id: 'preset-1',
+    name: 'Renewal Pack',
+    createdAt: 1,
+    placements: [
+      { id: 'psig', type: 'signature' as const, snapshotId: 'preset-snap', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1, anchor: 'last' as const },
+      { id: 'ptext', type: 'text' as const, pageIndex: 0, x: 0.1, y: 0.4, w: 0.2, h: 0.05, value: 'Initials here' }
+    ],
+    snapshots: { 'preset-snap': { id: 'preset-snap', kind: 'signature' as const, pngBytes: new Uint8Array([7, 8, 9]).buffer, width: 200, height: 80 } }
+  };
+
+  function editorState(documents: SessionDocument[]) {
+    return {
+      session: makeSession(documents), history: emptyHistory(), selectedDocumentId: null,
+      selectedPlacementId: null, copiedPlacement: null
+    };
+  }
+
+  it('re-interns preset snapshots and maps last anchors onto each target final page', () => {
+    const state = editorState([makeDoc('t3', 3), makeDoc('t4', 4)]);
+    const preview = previewApplyPreset(state.session, state.session.updatedAt, PRESET, ['t3', 't4'], 'last');
+    expect(preview).not.toBeNull();
+    expect(preview!.targets.every((target) => target.compatible)).toBe(true);
+
+    const result = confirmApplyPreset(state, state.session.updatedAt, PRESET, ['t3', 't4'], 'last', preview!);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.session.signatureSnapshots ?? {})).toContain('preset-snap');
+    for (const doc of result.session.documents) {
+      const sig = doc.placements.find((placement) => placement.type === 'signature')!;
+      expect(sig.pageIndex).toBe(doc.pageCount - 1);
+      expect(doc.status).toBe('placed');
+    }
+  });
+
+  it('clamps fixed placements to shorter targets and flags overflow as needs review', () => {
+    const state = editorState([makeDoc('t1', 1), makeDoc('t3', 3)]);
+    const preset = {
+      ...PRESET,
+      placements: [
+        { ...PRESET.placements[0], anchor: 'fixed' as const, pageIndex: 2 }
+      ]
+    };
+    const preview = previewApplyPreset(state.session, state.session.updatedAt, preset, ['t1', 't3'], 'fixed');
+    const flagged = preview!.targets.find((target) => target.docId === 't1')!;
+    expect(flagged.compatible).toBe(false);
+    const result = confirmApplyPreset(state, state.session.updatedAt, preset, ['t1', 't3'], 'fixed', preview!);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.session.documents.find((doc) => doc.docId === 't1')!.placements).toHaveLength(0);
+    expect(result.session.documents.find((doc) => doc.docId === 't3')!.placements[0]?.pageIndex).toBe(2);
+  });
+
+  it('refuses a preset whose snapshot pool is missing the referenced image', () => {
+    const state = editorState([makeDoc('t2', 2)]);
+    const broken = { ...PRESET, snapshots: {} };
+    const result = confirmApplyPreset(state, state.session.updatedAt, broken, ['t2'], 'last', {
+      revision: state.session.updatedAt, presetId: broken.id, targets: [{ docId: 't2', fileName: 't2.pdf', compatible: true, overwritesPlacements: false, endsSignedState: false }]
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.reason).toBe('missing-snapshot');
+  });
 });
