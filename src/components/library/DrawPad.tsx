@@ -219,7 +219,7 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
     <Modal
       mobileFullscreen
       open={open}
-      title={kind === 'signature' ? STRINGS.library.drawTitle : 'Draw initials'}
+      title={kind === 'signature' ? STRINGS.library.drawTitle : STRINGS.library.drawInitialsTitle}
       onClose={onClose}
     >
       <div className="space-y-4">
@@ -228,7 +228,7 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
             variant={kind === 'signature' ? 'primary' : 'secondary'}
             onClick={() => setKind('signature')}
           >
-            {STRINGS.library.signatures.slice(0, -1)}
+            {STRINGS.library.kindSignature}
           </Button>
           <Button
             variant={kind === 'initials' ? 'primary' : 'secondary'}
@@ -260,9 +260,8 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
             onPointerCancel={finishPointer}
           />
         </div>
-        <p id={guidanceId} className="text-sm text-slate-600">
-          Draw with your finger, stylus, or mouse. Use Undo to remove the last
-          stroke.
+        <p id={guidanceId} className="text-body text-quiet">
+          {STRINGS.library.drawGuidance}
         </p>
         <div className="flex flex-wrap justify-between gap-3">
           <div className="flex gap-2">
@@ -271,7 +270,7 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
               onClick={undo}
               disabled={strokes.length === 0}
             >
-              Undo
+              {STRINGS.library.undo}
             </Button>
             <Button
               variant="secondary"
@@ -281,7 +280,7 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
               }}
               disabled={strokes.length === 0}
             >
-              Clear
+              {STRINGS.library.clear}
             </Button>
           </div>
           <div className="flex gap-2">

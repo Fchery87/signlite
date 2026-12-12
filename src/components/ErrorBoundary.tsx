@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div className="flex min-h-screen items-center justify-center bg-mist p-6">
         <div className="surface-card max-w-lg p-6 shadow-panel" role="alert">
-          <h1 className="text-h1 text-ink">{STRINGS.crash.title}</h1>
+          <h1 className="font-display text-h1 text-ink">{STRINGS.crash.title}</h1>
           <p className="mt-3 text-body text-quiet">{STRINGS.crash.body}</p>
           <pre className="mt-4 max-h-40 overflow-auto whitespace-pre-wrap bg-sunken p-3 text-caption text-quiet">
             {error.message}

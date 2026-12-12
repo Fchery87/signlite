@@ -21,6 +21,23 @@ export type SignliteErrorCode =
 
 export const STRINGS = {
   appName: 'SignLite',
+  privacy: {
+    chip: '0 network requests · Offline ready',
+    modalTitle: 'Zero-Network Verification',
+    intro: 'Nothing you sign ever touches a server. The proof, from the code running in this tab:',
+    csp: {
+      title: 'Content-Security-Policy',
+      body: "Documents render with connect-src 'none': the browser blocks every request to every origin, so PDFs and signatures physically cannot leave this tab."
+    },
+    sanitization: {
+      title: 'PDF action sanitization',
+      body: 'Before any export, /JavaScript and /Launch actions are stripped from the document, fail-closed, so a hostile PDF cannot trigger behavior.'
+    },
+    offline: {
+      title: 'Offline cache scope',
+      body: 'The service worker precaches public app resources only — HTML, CSS, JS, fonts, icons. Your PDFs, signatures, and session data are never uploaded or cached.'
+    }
+  },
   workSessionLocked: (owner: string) => `Work Session locked by ${owner}. Editing is temporarily disabled.`,
   footerLoaded: (count: number) => `${count} document${count === 1 ? '' : 's'} loaded.`,
   liveRegionLabel: 'Editor status',
@@ -143,7 +160,15 @@ export const STRINGS = {
     deleted: 'Library item deleted.',
     imageSaved: 'Image saved to your library.',
     drawTitle: 'Draw signature',
+    drawInitialsTitle: 'Draw initials',
     typeTitle: 'Type signature',
+    typeInitialsTitle: 'Type initials',
+    kindSignature: 'Signature',
+    drawGuidance: 'Draw with your finger, stylus, or mouse. Use Undo to remove the last stroke.',
+    undo: 'Undo',
+    clear: 'Clear',
+    styleLabel: 'Style',
+    previewPlaceholder: 'Your preview shows up here.',
     fontNotReady: 'Fonts are still loading. Try again in a moment.',
     retryFont: 'Retry font load',
     typeNamePlaceholder: 'Type your name',
@@ -176,6 +201,7 @@ export const STRINGS = {
     needsReviewPageGeometry: 'Needs review — page layout could not be read from this document.',
   },
   queue: {
+    dragToReorder: 'Drag to reorder',
     title: 'Documents',
     allDocuments: 'All documents',
     backToDocuments: 'Back to documents',

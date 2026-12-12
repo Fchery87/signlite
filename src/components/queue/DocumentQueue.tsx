@@ -189,7 +189,7 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
         <main className="surface-card min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div>
-              <h1 className="text-display text-ink">{STRINGS.queue.title}</h1>
+              <h1 className="font-display text-display text-ink">{STRINGS.queue.title}</h1>
               <p className="mt-1 text-body text-quiet">{STRINGS.queue.summary(documents.length, reviewCount)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -302,7 +302,7 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
                           type="button"
                           draggable={!mutationLocked}
                           aria-label={`Reorder ${document.fileName}. Press Alt plus Arrow Up or Down to move.`}
-                          title="Drag to reorder"
+                          title={STRINGS.queue.dragToReorder}
                           onDragStart={(event) => {
                             if (mutationLocked) {
                               event.preventDefault();

@@ -53,3 +53,24 @@ test('first-use signing after readiness issues no requests', async ({ page }) =>
 
   expect(requests).toEqual([]);
 });
+
+test('the privacy chip opens the zero-network verification modal with its three proofs', async ({ page }) => {
+  await page.goto('/');
+  const chip = page.getByTestId('privacy-chip');
+  await expect(chip).toBeVisible();
+  await expect(chip).toContainText('0 network requests · Offline ready');
+  await chip.click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Zero-Network Verification');
+  await expect(dialog).toContainText("connect-src 'none'");
+  await expect(dialog).toContainText('public/_headers');
+  await expect(dialog).toContainText('/JavaScript');
+  await expect(dialog).toContainText('/Launch');
+  await expect(dialog).toContainText('src/pdf/exportPolicy.ts');
+  await expect(dialog).toContainText('scripts/pwa-build.mjs');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

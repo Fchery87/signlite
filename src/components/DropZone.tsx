@@ -137,7 +137,7 @@ export function DropZone({ currentDocumentCount, currentPageCount, currentByteCo
     >
       <div className={`w-full max-w-2xl border border-dashed p-12 text-center transition ${overlayClassName}`}>
         <div className="mx-auto mb-6 h-24 w-24 bg-sunken" />
-        <h1 className="text-display text-ink">{STRINGS.dropZone.title}</h1>
+        <h1 className="font-display text-display text-ink">{STRINGS.dropZone.title}</h1>
         <p className="mt-3 text-body text-quiet">{STRINGS.dropZone.subtitle}</p>
         <div className="mt-8 flex items-center justify-center gap-3">
           <input

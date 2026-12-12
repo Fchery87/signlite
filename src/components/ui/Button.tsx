@@ -1,9 +1,10 @@
 import type { ButtonHTMLAttributes, PropsWithChildren } from 'react';
 
 const styles = {
-  primary: 'border border-accent bg-accent text-white hover:bg-black disabled:border-line disabled:bg-sunken disabled:text-quiet',
-  secondary: 'border border-line bg-surface text-ink hover:bg-sunken',
-  ghost: 'border border-transparent bg-transparent text-quiet hover:bg-sunken hover:text-ink'
+  primary: 'border border-ink bg-ink text-white hover:bg-black disabled:border-line disabled:bg-sunken disabled:text-quiet',
+  secondary: 'border border-line-strong bg-surface text-ink hover:bg-sunken',
+  ghost: 'border border-transparent bg-transparent text-quiet hover:bg-sunken hover:text-ink',
+  danger: 'border border-danger bg-danger text-white hover:bg-[#991f17] disabled:border-line disabled:bg-sunken disabled:text-quiet'
 } as const;
 
 type Props = PropsWithChildren<
