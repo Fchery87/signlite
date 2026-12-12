@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Placement, SessionDocument, SignatureAsset, WorkSession } from '../db/schema';
+import type { Placement, PlacementPreset, SessionDocument, SignatureAsset, WorkSession } from '../db/schema';
 import {
   addDocuments as editorAddDocuments,
   removeDocument as editorRemoveDocument,
@@ -7,6 +7,8 @@ import {
   replaceSession as editorReplaceSession,
   previewApplyToAll as editorPreviewApplyToAll,
   confirmApplyToAll as editorConfirmApplyToAll,
+  previewApplyPreset as editorPreviewApplyPreset,
+  confirmApplyPreset as editorConfirmApplyPreset,
   stampPlacementOnEveryPage as editorStampPlacementOnEveryPage,
   addSignaturePlacement as editorAddSignaturePlacement,
   applySignatureToDocuments as editorApplySignatureToDocuments,
@@ -28,6 +30,7 @@ import {
   type PlacementChanges,
   type WorkSessionEditorState,
   type ApplyToAllPreview,
+  type ApplyPresetPreview,
   type ApplySavedSignatureOptions,
   type ApplySavedSignaturePreview,
   type ApplySavedSignatureSkip,
@@ -40,7 +43,7 @@ import { getDateFormat } from '../db/signatures';
 import { batchZipFileName, downloadBlob } from '../lib/files';
 import type { FlattenWorkerResponse } from '../workers/flatten.worker';
 
-export type { ApplyToAllPreview };
+export type { ApplyToAllPreview, ApplyPresetPreview };
 
 export type ViewState = 'dropzone' | 'queue' | 'editor';
 
@@ -105,8 +108,10 @@ type SessionState = {
   confirmBatchSigned: (docIds: string[], capability: MutationLease) => boolean;
   acquireMutationLease: (owner: string) => MutationLease | null;
   releaseMutationLease: (capability: MutationLease) => boolean;
-  previewApplyTemplatePlacements: (sourceDocId: string) => ApplyToAllPreview | null;
+  previewApplyTemplatePlacements: (sourceDocId: string, anchorMode?: 'fixed' | 'last') => ApplyToAllPreview | null;
   applyTemplatePlacements: (sourceDocId: string, preview: ApplyToAllPreview) => ApplyTemplatePlacementsResult;
+  previewApplyPreset: (preset: PlacementPreset, docIds: readonly string[], anchorMode: 'fixed' | 'last') => ApplyPresetPreview | null;
+  applyPreset: (preset: PlacementPreset, docIds: readonly string[], anchorMode: 'fixed' | 'last', preview: ApplyPresetPreview) => ApplyTemplatePlacementsResult;
   applySignatureToDocuments: (asset: SignatureAsset, docIds: string[], options?: ApplySavedSignatureOptions) => Promise<ApplySavedSignatureOutcome>;
   previewSavedSignatureApply: (docIds: string[], kind: SignatureAsset['kind'], options?: ApplySavedSignatureOptions) => ApplySavedSignaturePreview;
   stampPlacementOnEveryPage: (docId: string, placementId: string) => { ok: boolean; added: number };
@@ -425,12 +430,41 @@ const internalUseSessionStore = create<SessionState>((set, get) => ({
     return true;
   },
 
-  previewApplyTemplatePlacements: (sourceDocId) => editorPreviewApplyToAll(get().session, get().contentRevision, sourceDocId),
+  previewApplyTemplatePlacements: (sourceDocId, anchorMode = 'fixed') => editorPreviewApplyToAll(get().session, get().contentRevision, sourceDocId, anchorMode),
 
   applyTemplatePlacements: (sourceDocId, preview) => {
     if (editingBlocked(get())) return { ok: false, appliedDocIds: [], needsReviewDocIds: [], error: 'rejected' };
     const state = get();
     const result = editorConfirmApplyToAll(toEditorState(state), state.contentRevision, sourceDocId, preview);
+    if (!result.ok) {
+      return {
+        ok: false,
+        appliedDocIds: [],
+        needsReviewDocIds: [],
+        error: result.error.reason === 'stale-preview' ? 'stale-preview' : 'rejected'
+      };
+    }
+    set({
+      session: result.session,
+      history: result.history,
+      selectedDocumentId: result.selectedDocumentId,
+      selectedPlacementId: result.selectedPlacementId,
+      copiedPlacement: result.copiedPlacement,
+      contentRevision: state.contentRevision + 1
+    });
+    return {
+      ok: true,
+      appliedDocIds: result.appliedDocIds ?? [],
+      needsReviewDocIds: result.needsReviewDocIds ?? []
+    };
+  },
+
+  previewApplyPreset: (preset, docIds, anchorMode) => editorPreviewApplyPreset(get().session, get().contentRevision, preset, docIds, anchorMode),
+
+  applyPreset: (preset, docIds, anchorMode, preview) => {
+    if (editingBlocked(get())) return { ok: false, appliedDocIds: [], needsReviewDocIds: [], error: 'rejected' };
+    const state = get();
+    const result = editorConfirmApplyPreset(toEditorState(state), state.contentRevision, preset, docIds, anchorMode, preview);
     if (!result.ok) {
       return {
         ok: false,

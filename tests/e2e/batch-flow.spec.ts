@@ -123,3 +123,63 @@ test('restores a batch session and downloads a quiet signed zip', async ({ page 
 
   expect(requests).toEqual([]);
 });
+
+test('variable-length stack: last-page copy places on every document final page', async ({ page }) => {
+  test.setTimeout(180000);
+  const lengths = [3, 4, 5];
+  const fixtures = await Promise.all(lengths.map(async (pages, index) => ({
+    name: `lease-${pages}p.pdf`,
+    mimeType: 'application/pdf',
+    buffer: await createBatchPdf(`LEASE${index + 1}`, pages)
+  })));
+
+  await page.goto('/');
+  await waitForRuntimeReady(page);
+  await page.locator('input[accept="application/pdf"]').setInputFiles(fixtures);
+  await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible({ timeout: 60000 });
+
+  // Place a text stamp on the FINAL page of the 3-page source.
+  await openQueuedDocument(page, 'lease-3p.pdf');
+  await page.getByRole('button', { name: /Page 3/ }).click();
+  await page.getByRole('button', { name: 'Add library item' }).click();
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('main textarea').last().fill('FINAL-PAGE OK');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'All documents' }).click();
+  // The workflow strip promotes the placed document once it has placements.
+  await expect(page.getByTestId('batch-workflow-strip')).toBeVisible();
+  await page.getByRole('button', { name: /Copy to all/ }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // The strip CTA and the dialog default to Last-Page anchoring: every target
+  // maps to its own final page (3p→3, 4p→4, 5p→5).
+  await expect(page.getByTestId('target-page').first()).toContainText('Page 4 (last)');
+  await page.getByRole('button', { name: /Copy to 2 documents/ }).click();
+  await expect(page.getByText('Applied to 2 documents.')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all' }).click();
+  const download = await downloadPromise;
+  const zipPath = 'artifacts/readiness/R06/variable-length.zip';
+  await download.saveAs(zipPath);
+
+  const zip = unzipSync(new Uint8Array(await readFile(zipPath)));
+  const names = Object.keys(zip).sort();
+  expect(names).toHaveLength(3);
+  for (const [index, name] of names.entries()) {
+    const signed = await PDFDocument.load(zip[name]);
+    expect(signed.getPageCount()).toBe(lengths[index]);
+    const text = await extractLastPageText(zip[name], lengths[index] - 1);
+    expect(text).toContain('FINAL-PAGE OK');
+  }
+});
+
+async function extractLastPageText(pdfBytes: Uint8Array, zeroBasedPage: number): Promise<string> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: pdfBytes, isEvalSupported: false, useSystemFonts: true }).promise;
+  const page = await doc.getPage(zeroBasedPage + 1);
+  const content = await page.getTextContent();
+  await doc.destroy();
+  return content.items.map((item) => (item as { str?: string }).str ?? '').join(' ');
+}

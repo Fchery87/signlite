@@ -37,7 +37,10 @@ export function ElementsPanel({ document, selectedPlacementId, onSelect }: Eleme
                 onClick={() => onSelect(placement)}
               >
                 <span className="block truncate text-body text-ink">{placementSummary(placement)}</span>
-                <span className="block text-caption text-quiet">{STRINGS.editor.elementPageLabel(placement.pageIndex + 1)}</span>
+                <span className="block text-caption text-quiet">
+                  {STRINGS.editor.elementPageLabel(placement.pageIndex + 1)}
+                  {placement.anchor === 'last' ? ` · ${STRINGS.editor.anchorLastTag}` : null}
+                </span>
               </button>
               <button
                 type="button"

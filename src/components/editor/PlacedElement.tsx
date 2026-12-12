@@ -144,6 +144,7 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
   const copyPlacement = useSessionStore((state) => state.copyPlacement);
   const setSelection = useSessionStore((state) => state.setSelection);
   const mutationLocked = useSessionStore(selectEditingBlocked);
+  const docPageCount = useSessionStore((state) => state.session.documents.find((document) => document.docId === documentId)?.pageCount ?? 1);
   const [src, setSrc] = useState('');
   const [dateFormatValue, setDateFormatValue] = useState(() => getDateFormat());
   const [isEditingText, setIsEditingText] = useState(false);
@@ -408,7 +409,20 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
               >
                 {STRINGS.buttons.edit}
               </button>
-            ) : placement.type === 'date' ? (
+            ) : null}
+            {docPageCount > 1 ? (
+              <button
+                type="button"
+                className="focus-ring rounded-md px-2 py-1.5 hover:bg-mist disabled:opacity-50"
+                disabled={mutationLocked}
+                onClick={() => {
+                  updatePlacement(documentId, placement.id, { anchor: placement.anchor === 'last' ? 'fixed' : 'last' }, `anchor:${placement.id}`);
+                }}
+              >
+                {placement.anchor === 'last' ? STRINGS.editor.anchorLastShort : STRINGS.editor.anchorFixedShort}
+              </button>
+            ) : null}
+            {placement.type === 'date' ? (
               <>
                 <label className="flex items-center gap-1 px-1 text-quiet">
                   <span>{STRINGS.editor.dateFieldLabel}</span>

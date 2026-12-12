@@ -103,7 +103,7 @@ export type AddSignaturePlacementRequest = {
   placement: SignaturePlacementInput;
 };
 
-export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'dateISO' | 'fontSize'>>;
+export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'dateISO' | 'anchor' | 'fontSize'>>;
 
 export type UpdatePlacementRequest = {
   docId: string;
@@ -726,25 +726,6 @@ export async function applySignatureToDocuments(
     null
   );
   return { ...complete, appliedDocIds, skipped: preview.skipped };
-}
-
-function templateMismatchReason(
-  templateDocument: SessionDocument,
-  targetDocument: SessionDocument,
-  templatePlacements: Placement[]
-): string | undefined {
-  if (templatePlacements.some((placement) => placement.pageIndex >= targetDocument.pageCount)) {
-    return STRINGS.batch.needsReviewMissingPage;
-  }
-  const aspectMismatch = templatePlacements.some((placement) => {
-    const templatePage = templateDocument.pageSizes[placement.pageIndex];
-    const targetPage = targetDocument.pageSizes[placement.pageIndex];
-    if (!templatePage || !targetPage) return true;
-    const templateAspect = templatePage.w / Math.max(templatePage.h, 1);
-    const targetAspect = targetPage.w / Math.max(targetPage.h, 1);
-    return Math.abs(targetAspect - templateAspect) / templateAspect > 0.1;
-  });
-  return aspectMismatch ? STRINGS.batch.needsReviewAspect : undefined;
 }
 
 /** Derives a non-mutating preview bound to the caller's monotonic content revision. */
