@@ -12,7 +12,10 @@ test('cancelled touch strokes can be undone and cleared without saving an empty 
   test.setTimeout(90000);
   await page.goto('/');
   await waitForRuntimeReady(page);
-  await page.locator('input[accept="application/pdf"]').setInputFiles({ name: 'cancel.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Cancel', 1) });
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    { name: 'cancel.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Cancel', 1) },
+    { name: 'cancel-2.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Cancel2', 1) }
+  ]);
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Draw', exact: true }).tap();
   const canvas = page.getByLabel('Signature drawing canvas');
@@ -64,7 +67,10 @@ test('native concurrent touches cannot steal the active stroke or leave capture 
   test.setTimeout(90000);
   await page.goto('/');
   await waitForRuntimeReady(page);
-  await page.locator('input[accept="application/pdf"]').setInputFiles({ name: 'multi-touch.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Multi-touch', 1) });
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    { name: 'multi-touch.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Multi-touch', 1) },
+    { name: 'multi-touch-2.pdf', mimeType: 'application/pdf', buffer: await createBatchPdf('Multi-touch2', 1) }
+  ]);
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Draw', exact: true }).tap();
   const canvas = page.getByLabel('Signature drawing canvas');
@@ -124,13 +130,18 @@ test('real CDP pen produces pressure-sensitive pixels and saves', async ({
   test.skip(browserName !== 'chromium', 'CDP pen transport is Chromium-only');
   await page.goto('/');
   await waitForRuntimeReady(page);
-  await page
-    .locator('input[accept="application/pdf"]')
-    .setInputFiles({
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    {
       name: 'pen.pdf',
       mimeType: 'application/pdf',
       buffer: await createBatchPdf('Pen', 1)
-    });
+    },
+    {
+      name: 'pen-2.pdf',
+      mimeType: 'application/pdf',
+      buffer: await createBatchPdf('Pen2', 1)
+    }
+  ]);
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Draw', exact: true }).tap();
   const canvas = page.getByLabel('Signature drawing canvas');

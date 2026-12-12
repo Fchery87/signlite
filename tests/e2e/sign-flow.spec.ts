@@ -1,5 +1,47 @@
 import { expect, test } from '@playwright/test';
-import { SAMPLE_UPLOAD_PNG, createSamplePdf, openQueuedDocument, waitForRuntimeReady } from './helpers/fixtures';
+import { SAMPLE_UPLOAD_PNG, createDigitallySignedPdf, createSamplePdf, openQueuedDocument, waitForRuntimeReady } from './helpers/fixtures';
+
+// AC-5.3: a PDF that already carries an AcroForm /Sig signature warns in the
+// editor (dismissible notice) and in the queue row (inline tag).
+test('warns about an existing digital signature in the editor and the queue', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/');
+  await expect(page.getByText('Drop a PDF anywhere.')).toBeVisible();
+  await waitForRuntimeReady(page);
+
+  // One signed PDF takes the editor fast path and shows the review notice.
+  await page.locator('input[accept="application/pdf"]').setInputFiles({
+    name: 'signed.pdf',
+    mimeType: 'application/pdf',
+    buffer: await createDigitallySignedPdf()
+  });
+  const notice = page.getByTestId('existing-signature-notice');
+  await expect(notice).toBeVisible({ timeout: 60000 });
+  await expect(notice).toContainText('Exporting a flattened copy invalidates it.');
+
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByTestId('existing-signature-notice')).toHaveCount(0);
+
+  // The queue row carries the inline warning tag.
+  await page.getByRole('button', { name: 'All documents' }).click();
+  const row = page.getByTestId('queue-row').filter({ hasText: 'signed.pdf' });
+  await expect(row.getByTestId('existing-signature-tag')).toHaveText('Existing digital signature');
+});
+
+test('flags only the document that carries an existing digital signature in the queue', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/');
+  await waitForRuntimeReady(page);
+
+  // Two documents land in the queue (AC-5.1), and only the signed one is tagged.
+  await page.locator('input[accept="application/pdf"]').setInputFiles([
+    { name: 'signed.pdf', mimeType: 'application/pdf', buffer: await createDigitallySignedPdf() },
+    { name: 'plain.pdf', mimeType: 'application/pdf', buffer: await createSamplePdf() }
+  ]);
+  await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByTestId('queue-row').filter({ hasText: 'signed.pdf' }).getByTestId('existing-signature-tag')).toHaveText('Existing digital signature');
+  await expect(page.getByTestId('queue-row').filter({ hasText: 'plain.pdf' }).getByTestId('existing-signature-tag')).toHaveCount(0);
+});
 
 test('completes a quiet single-doc sign flow with library inputs and keyboard download', async ({ page }) => {
   test.setTimeout(90000);

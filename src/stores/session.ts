@@ -139,6 +139,15 @@ function toEditorState(state: SessionState): WorkSessionEditorState {
   };
 }
 
+/** Intake routing: committing into an empty Work Session opens a single
+ *  document straight in the editor (AC-5.1) and anything else the queue;
+ *  adding from inside the queue or editor preserves the current view. */
+function viewAfterIntake(previousCount: number, committedCount: number, currentView: ViewState): ViewState {
+  if (committedCount === 0) return 'dropzone';
+  if (previousCount === 0) return committedCount === 1 ? 'editor' : 'queue';
+  return currentView === 'editor' || currentView === 'queue' ? currentView : 'queue';
+}
+
 export const createInitialSession = (): WorkSession => ({
   id: crypto.randomUUID(),
   createdAt: Date.now(),
@@ -170,6 +179,8 @@ const internalUseSessionStore = create<SessionState>((set, get) => ({
     if (get().mutationLease) return 'lease';
     if (get().readOnly) return 'read-only';
     if (expectedSessionId !== undefined && get().session.id !== expectedSessionId) return 'session-changed';
+    const previousCount = get().session.documents.length;
+    const currentView = get().view;
     const result = editorAddDocuments(toEditorState(get()), docs);
     if (!result.ok) {
       return result.error.reason === 'session-limit-exceeded' ? 'budget' : 'lease';
@@ -180,7 +191,7 @@ const internalUseSessionStore = create<SessionState>((set, get) => ({
       selectedDocumentId: result.selectedDocumentId,
       selectedPlacementId: result.selectedPlacementId,
       copiedPlacement: result.copiedPlacement,
-      view: result.session.documents.length === 0 ? 'dropzone' : get().view === 'editor' ? 'editor' : 'queue',
+      view: viewAfterIntake(previousCount, result.session.documents.length, currentView),
       ownershipRevision: get().ownershipRevision + 1,
       contentRevision: get().contentRevision + 1
     });

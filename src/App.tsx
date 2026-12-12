@@ -142,7 +142,8 @@ export default function App() {
               currentPageCount={currentPageCount}
               currentByteCount={currentByteCount}
               sessionId={session?.id}
-              intakeDisabled={runtime.state.status !== 'ready'}
+              runtimeStatus={runtime.state.status}
+              onRetryRuntime={runtime.retry}
               onDocumentsAccepted={addDocuments}
               onToast={pushToast}
             />

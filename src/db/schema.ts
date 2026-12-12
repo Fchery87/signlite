@@ -55,6 +55,10 @@ export interface SessionDocument {
   batchError?: string;
   /** Orthogonal review state; a Signed Document may still require review. */
   needsReviewReason?: string;
+  /** True when intake found existing AcroForm /Sig signature fields in the
+   *  source bytes. Optional so sessions stored before the field existed read
+   *  as "none found"; it is only set at intake and never re-derived. */
+  hasExistingDigitalSignature?: boolean;
 }
 
 export interface WorkSession {

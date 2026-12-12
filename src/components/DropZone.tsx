@@ -1,29 +1,46 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionDocument } from '../db/schema';
 import { STRINGS } from '../lib/strings';
 import { COMMIT_REFUSALS, createSessionDocument, getFileValidationError, REJECTION_REASONS } from '../lib/files';
 import type { IntakeCommitOutcome } from '../stores/session';
+import type { RuntimeState } from '../pdf/runtime';
 import { Button } from './ui';
 
 type IntakeItem =
+  | { id: string; fileName: string; status: 'awaiting-runtime' }
   | { id: string; fileName: string; status: 'loading' }
   | { id: string; fileName: string; status: 'accepted'; pageCount: number }
   | { id: string; fileName: string; status: 'rejected'; reason: string };
+
+/** A drop accepted while the signing runtime is still warming up. */
+type HeldIntake = { files: File[]; preparedForSessionId: string | undefined };
 
 type DropZoneProps = {
   currentDocumentCount: number;
   currentPageCount: number;
   currentByteCount?: number;
   sessionId?: string;
-  /** Until the signing runtime is ready, intake would start work the app
-   *  cannot finish offline, so drops and picks are refused with a visible
-   *  reason. */
-  intakeDisabled?: boolean;
+  /** Intake is non-blocking: drops and picks are accepted while the runtime
+   *  warms up, held in the intake list, and processed when readiness resolves.
+   *  A failed preparation reports cleanly instead of a dead lockout. */
+  runtimeStatus?: RuntimeState['status'];
+  /** Retry after a failed preparation; wired to the same action as the
+   *  readiness strip. */
+  onRetryRuntime?: () => void;
   onDocumentsAccepted: (documents: SessionDocument[], expectedSessionId?: string) => IntakeCommitOutcome;
   onToast: (message: string) => void;
 };
 
-export function DropZone({ currentDocumentCount, currentPageCount, currentByteCount = 0, sessionId, intakeDisabled = false, onDocumentsAccepted, onToast }: DropZoneProps) {
+export function DropZone({
+  currentDocumentCount,
+  currentPageCount,
+  currentByteCount = 0,
+  sessionId,
+  runtimeStatus = 'ready',
+  onRetryRuntime,
+  onDocumentsAccepted,
+  onToast
+}: DropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [intakeItems, setIntakeItems] = useState<IntakeItem[]>([]);
@@ -32,29 +49,17 @@ export function DropZone({ currentDocumentCount, currentPageCount, currentByteCo
   const intakeQueue = useRef<Promise<unknown>>(Promise.resolve());
   const budgetRef = useRef({ currentDocumentCount, currentPageCount, currentByteCount });
   budgetRef.current = { currentDocumentCount, currentPageCount, currentByteCount };
+  // Drops accepted during warmup. A ref, because draining is driven by the
+  // runtimeStatus prop alone and placeholders render through intakeItems.
+  const heldIntakes = useRef<HeldIntake[]>([]);
+  const heldSeq = useRef(0);
+  const runtimeStatusRef = useRef(runtimeStatus);
+  runtimeStatusRef.current = runtimeStatus;
 
   const overlayClassName = useMemo(
     () => (isDragging ? 'border-accent bg-accent-subtle text-ink' : 'border-line bg-surface text-ink'),
     [isDragging]
   );
-
-  const processFiles = (fileList: FileList | null) => {
-    if (intakeDisabled) {
-      onToast(STRINGS.readiness.preparing);
-      return;
-    }
-    const files = Array.from(fileList ?? []);
-    if (files.length === 0) return;
-
-    // Capture session identity now; a session swap during intake must not
-    // commit this result into the new session.
-    const preparedForSessionId = sessionId;
-    if (inputRef.current) {
-      inputRef.current.value = '';
-    }
-
-    intakeQueue.current = intakeQueue.current.then(() => runIntake(files, preparedForSessionId));
-  };
 
   const runIntake = async (files: File[], preparedForSessionId: string | undefined) => {
     const items = files.map((file, index) => ({
@@ -112,6 +117,73 @@ export function DropZone({ currentDocumentCount, currentPageCount, currentByteCo
     }
   };
 
+  const holdForRuntime = (files: File[], preparedForSessionId: string | undefined) => {
+    heldIntakes.current = [...heldIntakes.current, { files, preparedForSessionId }];
+    setIntakeItems((current) => [
+      ...current,
+      ...files.map((file) => {
+        heldSeq.current += 1;
+        return { id: `${file.name}-${file.lastModified}-held-${heldSeq.current}`, fileName: file.name, status: 'awaiting-runtime' as const };
+      })
+    ]);
+  };
+
+  // Readiness resolves: drain every held drop in arrival order. The shared
+  // intake queue keeps commits ordered and budget-fresh.
+  useEffect(() => {
+    if (runtimeStatus !== 'ready') return;
+    if (heldIntakes.current.length === 0) return;
+    const held = heldIntakes.current;
+    heldIntakes.current = [];
+    setIntakeItems([]);
+    for (const intake of held) {
+      intakeQueue.current = intakeQueue.current.then(() => runIntake(intake.files, intake.preparedForSessionId));
+    }
+    // runIntake is stable in practice; its identity is intentionally not a
+    // dependency so readiness is the only trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runtimeStatus]);
+
+  // Leaving the drop zone with files still held (resume, back to documents)
+  // must not silently discard what the user already handed over: they were
+  // accepted, so they process anyway and the session identity captured at
+  // drop time guards the commit. State updates on the unmounted component are
+  // no-ops; only the commit lands.
+  useEffect(() => {
+    return () => {
+      const held = heldIntakes.current;
+      heldIntakes.current = [];
+      for (const intake of held) {
+        intakeQueue.current = intakeQueue.current.then(() => runIntake(intake.files, intake.preparedForSessionId));
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const processFiles = (fileList: FileList | null) => {
+    const files = Array.from(fileList ?? []);
+    if (files.length === 0) return;
+    if (runtimeStatusRef.current === 'failed') {
+      onToast(STRINGS.readiness.failed);
+      return;
+    }
+
+    // Capture session identity now; a session swap before processing must not
+    // commit this result into the new session.
+    const preparedForSessionId = sessionId;
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
+
+    if (runtimeStatusRef.current === 'ready') {
+      intakeQueue.current = intakeQueue.current.then(() => runIntake(files, preparedForSessionId));
+    } else {
+      holdForRuntime(files, preparedForSessionId);
+    }
+  };
+
+  const hasHeldIntakes = runtimeStatus === 'failed' && heldIntakes.current.length > 0;
+
   return (
     <section
       className="flex flex-1 items-center justify-center p-6"
@@ -162,6 +234,7 @@ export function DropZone({ currentDocumentCount, currentPageCount, currentByteCo
                 <li key={item.id} className="flex justify-between gap-4">
                   <span className="truncate">{item.fileName}</span>
                   <span className="shrink-0">
+                    {item.status === 'awaiting-runtime' ? STRINGS.dropZone.awaitingRuntime : null}
                     {item.status === 'loading' ? STRINGS.dropZone.loading : null}
                     {item.status === 'accepted' ? STRINGS.dropZone.loaded(item.pageCount) : null}
                     {item.status === 'rejected' ? item.reason : null}
@@ -169,6 +242,16 @@ export function DropZone({ currentDocumentCount, currentPageCount, currentByteCo
                 </li>
               ))}
             </ul>
+            {hasHeldIntakes ? (
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="text-caption text-warning">{STRINGS.dropZone.runtimeBlocked}</p>
+                {onRetryRuntime ? (
+                  <Button variant="secondary" className="mt-2" data-testid="intake-runtime-retry" onClick={onRetryRuntime}>
+                    {STRINGS.readiness.retry}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         )}
       </div>

@@ -22,11 +22,26 @@ function fakeDocument(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function makePdfFile(name: string) {
+function makePage(width: number, height: number) {
+  return {
+    // Real PDF.js page/viewport shape: transform maps user space to the scale-1 viewport.
+    rotate: 0,
+    view: [0, 0, width, height],
+    userUnit: 1,
+    cleanup: vi.fn(),
+    getViewport: () => ({ width, height, transform: [1, 0, 0, -1, 0, height] })
+  };
+}
+
+function makePdfFile(name: string, bytes: ArrayBuffer = new Uint8Array([1, 2, 3]).buffer) {
   return {
     name,
-    arrayBuffer: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer)
+    arrayBuffer: vi.fn().mockResolvedValue(bytes)
   } as unknown as File;
+}
+
+function bytesOf(text: string): ArrayBuffer {
+  return new TextEncoder().encode(text).slice().buffer;
 }
 
 describe('createSessionDocument', () => {
@@ -35,14 +50,6 @@ describe('createSessionDocument', () => {
   });
 
   it('extracts page sizes and viewport geometry from a loaded pdf', async () => {
-    const makePage = (width: number, height: number) => ({
-      // Real PDF.js page/viewport shape: transform maps user space to the scale-1 viewport.
-      rotate: 0,
-      view: [0, 0, width, height],
-      userUnit: 1,
-      cleanup: vi.fn(),
-      getViewport: () => ({ width, height, transform: [1, 0, 0, -1, 0, height] })
-    });
     const pdf = fakeDocument({
       numPages: 2,
       getPage: vi
@@ -92,5 +99,24 @@ describe('createSessionDocument', () => {
     ).rejects.toMatchObject({ message: 'session-page-limit' });
     // The page-ceiling rejection must not retain a loaded document.
     expect(pdf.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('records whether the source pdf already contains digital signature fields', async () => {
+    const pdf = fakeDocument({
+      numPages: 1,
+      getPage: vi.fn().mockResolvedValue(makePage(612, 792))
+    });
+    loadDocument.mockResolvedValue(pdf);
+
+    const signed = await createSessionDocument(
+      makePdfFile('signed.pdf', bytesOf('%PDF-1.4 <</AcroForm<</Fields[<</FT/Sig/V 5 0 R>>]>>>>'))
+    );
+    expect(signed.hasExistingDigitalSignature).toBe(true);
+
+    const plain = await createSessionDocument(
+      makePdfFile('plain.pdf', bytesOf('%PDF-1.4 <</Pages<</Kids[1 0 R]>>/Count 1>>>'))
+    );
+    expect(plain.hasExistingDigitalSignature).toBe(false);
+    expect(pdf.destroy).toHaveBeenCalledTimes(2);
   });
 });

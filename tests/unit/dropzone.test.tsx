@@ -210,4 +210,129 @@ describe('DropZone', () => {
     expect(screen.getByText('is-51st.pdf — Session limit is 50 documents.')).toBeVisible();
     expect(createSessionDocument).toHaveBeenCalledTimes(1);
   });
+
+  it('accepts drops while the runtime warms up and processes them once ready', async () => {
+    createSessionDocument.mockImplementation(async (file: File) => ({
+      docId: `doc-${file.name}`,
+      fileName: file.name,
+      pdfBytes: new ArrayBuffer(0),
+      pageCount: 1,
+      pageSizes: [{ w: 612, h: 792 }],
+      placements: [],
+      status: 'pending'
+    }));
+
+    const onDocumentsAccepted = vi.fn().mockReturnValue('ok');
+    const onToast = vi.fn();
+    const { container, rerender } = render(
+      <DropZone runtimeStatus="loading" currentDocumentCount={0} currentPageCount={0} onDocumentsAccepted={onDocumentsAccepted} onToast={onToast} />
+    );
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const first = new File(['pdf'], 'warm-a.pdf', { type: 'application/pdf' });
+    const second = new File(['pdf'], 'warm-b.pdf', { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [first, second] } });
+
+    // Held for the runtime: listed, not parsed, not committed.
+    expect(screen.getAllByText('Preparing runtime…')).toHaveLength(2);
+    expect(createSessionDocument).not.toHaveBeenCalled();
+    expect(onDocumentsAccepted).not.toHaveBeenCalled();
+
+    rerender(
+      <DropZone runtimeStatus="ready" currentDocumentCount={0} currentPageCount={0} onDocumentsAccepted={onDocumentsAccepted} onToast={onToast} />
+    );
+
+    await waitFor(() => {
+      expect(onDocumentsAccepted).toHaveBeenCalledTimes(1);
+    });
+    expect(onDocumentsAccepted).toHaveBeenCalledWith(
+      [expect.objectContaining({ fileName: 'warm-a.pdf' }), expect.objectContaining({ fileName: 'warm-b.pdf' })],
+      undefined
+    );
+  });
+
+  it('reports a runtime preparation failure for queued files and offers the retry action', async () => {
+    const onRetryRuntime = vi.fn();
+    const onDocumentsAccepted = vi.fn().mockReturnValue('ok');
+    const { container, rerender } = render(
+      <DropZone
+        runtimeStatus="loading"
+        currentDocumentCount={0}
+        currentPageCount={0}
+        onDocumentsAccepted={onDocumentsAccepted}
+        onToast={vi.fn()}
+        onRetryRuntime={onRetryRuntime}
+      />
+    );
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['pdf'], 'held.pdf', { type: 'application/pdf' })] } });
+    expect(screen.getByText('Preparing runtime…')).toBeVisible();
+
+    rerender(
+      <DropZone
+        runtimeStatus="failed"
+        currentDocumentCount={0}
+        currentPageCount={0}
+        onDocumentsAccepted={onDocumentsAccepted}
+        onToast={vi.fn()}
+        onRetryRuntime={onRetryRuntime}
+      />
+    );
+
+    expect(screen.getByText('The signing runtime failed to prepare. Retry preparation, then drop the files again.')).toBeVisible();
+    fireEvent.click(screen.getByTestId('intake-runtime-retry'));
+    expect(onRetryRuntime).toHaveBeenCalledTimes(1);
+    expect(onDocumentsAccepted).not.toHaveBeenCalled();
+    expect(createSessionDocument).not.toHaveBeenCalled();
+  });
+
+  it('refuses new drops while runtime preparation has failed', async () => {
+    const onToast = vi.fn();
+    const onDocumentsAccepted = vi.fn().mockReturnValue('ok');
+    const { container } = render(
+      <DropZone
+        runtimeStatus="failed"
+        currentDocumentCount={0}
+        currentPageCount={0}
+        onDocumentsAccepted={onDocumentsAccepted}
+        onToast={onToast}
+        onRetryRuntime={vi.fn()}
+      />
+    );
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['pdf'], 'late.pdf', { type: 'application/pdf' })] } });
+
+    expect(onToast).toHaveBeenCalledWith('The signing runtime failed to prepare.');
+    expect(createSessionDocument).not.toHaveBeenCalled();
+    expect(onDocumentsAccepted).not.toHaveBeenCalled();
+  });
+
+  it('does not discard files that were held when the drop zone unmounts', async () => {
+    createSessionDocument.mockImplementation(async (file: File) => ({
+      docId: `doc-${file.name}`,
+      fileName: file.name,
+      pdfBytes: new ArrayBuffer(0),
+      pageCount: 1,
+      pageSizes: [{ w: 612, h: 792 }],
+      placements: [],
+      status: 'pending'
+    }));
+
+    const onDocumentsAccepted = vi.fn().mockReturnValue('ok');
+    const { container, unmount } = render(
+      <DropZone runtimeStatus="loading" currentDocumentCount={0} currentPageCount={0} onDocumentsAccepted={onDocumentsAccepted} onToast={vi.fn()} />
+    );
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['pdf'], 'carried.pdf', { type: 'application/pdf' })] } });
+    expect(createSessionDocument).not.toHaveBeenCalled();
+
+    // Navigating away (resume, back to documents) must not drop accepted files.
+    unmount();
+    await waitFor(() => {
+      expect(onDocumentsAccepted).toHaveBeenCalledWith([expect.objectContaining({ fileName: 'carried.pdf' })], undefined);
+    });
+  });
 });

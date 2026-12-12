@@ -119,6 +119,41 @@ export async function createCMapPdf(): Promise<Buffer> {
   return Buffer.from(body + xref + trailer, 'latin1');
 }
 
+/** A one-page PDF whose catalog carries an AcroForm signature field, as a
+ *  document with an existing (placeholder) digital signature would. Saved
+ *  without object streams so the field dictionaries stay plain, the way
+ *  incrementally updated signed documents look. */
+export async function createDigitallySignedPdf(): Promise<Buffer> {
+  const { PDFDocument, PDFName, PDFString, StandardFonts, rgb } = await import('pdf-lib');
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  page.drawText('Digitally signed fixture', {
+    x: 72,
+    y: 700,
+    size: 24,
+    font,
+    color: rgb(0.07, 0.09, 0.15)
+  });
+  const context = pdf.context;
+  const signatureDict = context.obj({
+    Type: PDFName.of('Sig'),
+    Filter: PDFName.of('Adobe.PPKLite'),
+    SubFilter: PDFName.of('adbe.pkcs7.detached'),
+    ByteRange: [0, 128],
+    Contents: PDFString.of('placeholder-signature')
+  });
+  const signatureRef = context.register(signatureDict);
+  const fieldDict = context.obj({
+    FT: PDFName.of('Sig'),
+    T: PDFString.of('Signature1'),
+    V: signatureRef
+  });
+  const fieldRef = context.register(fieldDict);
+  pdf.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [fieldRef] }));
+  return Buffer.from(await pdf.save({ useObjectStreams: false }));
+}
+
 /** Intake is gated on the signing runtime being resident; every scenario must
  *  cross this boundary before handing files to the app. */
 export async function waitForRuntimeReady(page: import('@playwright/test').Page) {
@@ -126,9 +161,17 @@ export async function waitForRuntimeReady(page: import('@playwright/test').Page)
   await expect(page.getByTestId('runtime-readiness')).toHaveText('Ready to sign offline.', { timeout: 60000 });
 }
 
+/** AC-5.1: a single-document drop opens the editor directly, so callers land
+ *  either way. Waits for the queue when the session holds several documents,
+ *  otherwise the editor that the fast path opened, and returns having selected
+ *  the named (or first) document. */
 export async function openQueuedDocument(page: import('@playwright/test').Page, fileName?: string) {
   const { expect } = await import('@playwright/test');
-  await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible({ timeout: 60000 });
+  const queueHeading = page.getByRole('heading', { name: 'Documents', exact: true });
+  const editor = page.getByTestId('placement-layer').first();
+  await expect(queueHeading.or(editor)).toBeVisible({ timeout: 60000 });
+  if (await editor.isVisible()) return;
+
   const row = fileName
     ? page.getByTestId('queue-row').filter({ hasText: fileName }).first()
     : page.getByTestId('queue-row').first();
@@ -137,5 +180,5 @@ export async function openQueuedDocument(page: import('@playwright/test').Page, 
   } else {
     await row.getByRole('button').first().click();
   }
-  await expect(page.getByTestId('placement-layer').first()).toBeVisible({ timeout: 60000 });
+  await expect(editor).toBeVisible({ timeout: 60000 });
 }
