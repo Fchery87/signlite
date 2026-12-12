@@ -15,6 +15,14 @@ import {
   trimCanvas,
   type DrawStroke
 } from './canvas';
+import {
+  DEFAULT_SIGNATURE_INK,
+  DEFAULT_STROKE_WEIGHT,
+  STROKE_WEIGHT_IDS,
+  STROKE_WEIGHTS,
+  type StrokeWeightId
+} from './inks';
+import { InkSwatches } from './InkSwatches';
 
 type DrawPadProps = {
   open: boolean;
@@ -26,11 +34,19 @@ type DrawPadProps = {
 const CANVAS_WIDTH = 1200;
 const CANVAS_HEIGHT = 500;
 
+const WEIGHT_LABELS: Record<StrokeWeightId, string> = {
+  fine: STRINGS.library.inks.weightFine,
+  medium: STRINGS.library.inks.weightMedium,
+  bold: STRINGS.library.inks.weightBold
+};
+
 export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [kind, setKind] = useState<'signature' | 'initials'>('signature');
   const [strokes, setStrokes] = useState<DrawStroke[]>([]);
   const [canvasHeight, setCanvasHeight] = useState(CANVAS_HEIGHT);
+  const [ink, setInk] = useState<string>(DEFAULT_SIGNATURE_INK);
+  const [weight, setWeight] = useState<StrokeWeightId>(DEFAULT_STROKE_WEIGHT);
   const draftStrokeRef = useRef<DrawStroke | null>(null);
   const activePointerRef = useRef<number | null>(null);
   const guidanceId = useId();
@@ -56,8 +72,11 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderStrokes(canvas, strokes);
-  }, [strokes, canvasHeight]);
+    renderStrokes(canvas, strokes, {
+      strokeStyle: ink,
+      lineWidth: STROKE_WEIGHTS[weight]
+    });
+  }, [strokes, canvasHeight, ink, weight]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -237,28 +256,66 @@ export function DrawPad({ open, onClose, onSaved, onToast }: DrawPadProps) {
             {STRINGS.library.initials}
           </Button>
         </div>
-        <div className="rounded-2xl border border-line bg-mist/60 p-3">
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_WIDTH}
-            height={canvasHeight}
-            aria-label={`${label} drawing canvas`}
-            aria-describedby={guidanceId}
-            style={
-              strokes.length > 0
-                ? {
-                    height: 'auto',
-                    aspectRatio: `${CANVAS_WIDTH} / ${canvasHeight}`
-                  }
-                : undefined
-            }
-            className="aspect-[12/5] h-[clamp(240px,45dvh,440px)] w-full touch-none rounded-xl bg-white sm:h-auto"
-            onPointerDown={startStroke}
-            onPointerMove={extendStroke}
-            onPointerUp={finishPointer}
-            onLostPointerCapture={finishPointer}
-            onPointerCancel={finishPointer}
-          />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-caption font-medium text-quiet">
+                {STRINGS.library.inks.label}
+              </span>
+              <InkSwatches value={ink} onChange={setInk} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-caption font-medium text-quiet">
+                {STRINGS.library.inks.weight}
+              </span>
+              <div
+                role="group"
+                aria-label={STRINGS.library.inks.weight}
+                className="flex gap-2"
+              >
+                {STROKE_WEIGHT_IDS.map((weightId) => (
+                  <Button
+                    key={weightId}
+                    variant={weight === weightId ? 'primary' : 'secondary'}
+                    aria-pressed={weight === weightId}
+                    onClick={() => setWeight(weightId)}
+                  >
+                    {WEIGHT_LABELS[weightId]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-line bg-mist/60 p-3">
+            <div className="relative">
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_WIDTH}
+                height={canvasHeight}
+                aria-label={`${label} drawing canvas`}
+                aria-describedby={guidanceId}
+                style={
+                  strokes.length > 0
+                    ? {
+                        height: 'auto',
+                        aspectRatio: `${CANVAS_WIDTH} / ${canvasHeight}`
+                      }
+                    : undefined
+                }
+                className="aspect-[12/5] h-[clamp(240px,45dvh,440px)] w-full touch-none rounded-xl bg-white sm:h-auto"
+                onPointerDown={startStroke}
+                onPointerMove={extendStroke}
+                onPointerUp={finishPointer}
+                onLostPointerCapture={finishPointer}
+                onPointerCancel={finishPointer}
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-6 border-t border-dashed border-line-strong"
+                style={{ top: '68%' }}
+              />
+            </div>
+          </div>
         </div>
         <p id={guidanceId} className="text-body text-quiet">
           {STRINGS.library.drawGuidance}

@@ -166,6 +166,11 @@ test('phone queue supports touch selection, reorder, batch signing and ZIP downl
   await page.getByLabel('Create signature').tap();
   await page.getByRole('button', { name: 'Upload', exact: true }).tap();
   await page.locator('input[accept="image/png,image/jpeg"]').setInputFiles({ name: 'phone.png', mimeType: 'image/png', buffer: SAMPLE_UPLOAD_PNG });
+  const uploadDialog = page.getByRole('dialog', { name: 'Upload signature' });
+  const uploadSave = uploadDialog.getByRole('button', { name: 'Save', exact: true });
+  await uploadSave.scrollIntoViewIfNeeded();
+  await expect(uploadSave).toBeInViewport();
+  await uploadSave.tap();
   await expect(page.getByAltText('phone')).toBeVisible();
   await page.getByRole('button', { name: 'More actions for phone-one.pdf' }).tap();
   await page.getByRole('button', { name: 'Move down', exact: true }).tap();

@@ -44,6 +44,9 @@ test('completes a quiet single-doc sign flow with library inputs and keyboard do
   await page.getByPlaceholder('Type your name').fill('Signer Name');
   await expect(page.getByAltText('Typed signature preview')).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
+  // The type modal shows the name live in both style cards; wait for the save
+  // to close it before matching the saved label uniquely.
+  await expect(page.getByRole('dialog', { name: 'Type signature' })).toBeHidden();
   await expect(page.getByText('Signer Name', { exact: true })).toBeVisible();
 
   await page.locator('input[accept="image/png,image/jpeg"]').setInputFiles({
@@ -51,6 +54,10 @@ test('completes a quiet single-doc sign flow with library inputs and keyboard do
     mimeType: 'image/png',
     buffer: SAMPLE_UPLOAD_PNG
   });
+  await page
+    .getByRole('dialog', { name: 'Upload signature' })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(page.getByText('upload-signature', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add library item' }).click();
@@ -156,6 +163,7 @@ test('accepts a native mouse drag from the library onto the page', async ({ page
   await page.getByPlaceholder('Type your name').fill('Drag Signer');
   await expect(page.getByAltText('Typed signature preview')).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog', { name: 'Type signature' })).toBeHidden();
   await expect(page.getByText('Drag Signer', { exact: true })).toBeVisible();
 
   const handle = page.getByRole('button', { name: 'Drag Signer', exact: true });

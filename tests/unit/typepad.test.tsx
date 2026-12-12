@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const canvasMocks = vi.hoisted(() => ({
   renderTypedTextToCanvas: vi.fn(() => ({
@@ -63,6 +63,71 @@ async function clearLibrary() {
   const db = await openSignliteDb();
   await db.clear('prefs');
 }
+
+describe('TypePad ink and style cards', () => {
+  beforeEach(() => {
+    canvasMocks.renderTypedTextToCanvas.mockClear();
+    canvasMocks.canvasToPngBytes.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('offers the three archival ink swatches with Fountain Blue preselected', () => {
+    installFonts({ loaded: () => true });
+    render(
+      <TypePad open onClose={() => undefined} onSaved={() => undefined} onToast={() => undefined} />
+    );
+    expect(screen.getByRole('button', { name: 'Fountain Blue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Charcoal' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Archival Navy' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders live style cards from the bundled fonts and saves with the chosen ink', async () => {
+    const fonts = installFonts({ loaded: () => true });
+    render(
+      <TypePad open onClose={() => undefined} onSaved={() => undefined} onToast={() => undefined} />
+    );
+    fireEvent.change(screen.getByPlaceholderText(STRINGS.library.typeNamePlaceholder), {
+      target: { value: 'Ann Example' }
+    });
+    await waitFor(() => expect(fonts.load).toHaveBeenCalled());
+
+    const caveatCard = screen.getByRole('button', { name: /Caveat/ });
+    expect(caveatCard).toHaveAttribute('aria-pressed', 'true');
+    const sample = caveatCard.querySelector('[style]');
+    expect(sample?.getAttribute('style')).toContain('SignLite Caveat');
+    expect(sample!.textContent).toContain('Ann Example');
+
+    // Live cards update as the name is typed.
+    fireEvent.change(screen.getByPlaceholderText(STRINGS.library.typeNamePlaceholder), {
+      target: { value: 'Ann' }
+    });
+    await waitFor(() =>
+      expect(caveatCard.querySelector('[style]')!.textContent).toContain('Ann')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Homemade Apple/ }));
+    await waitFor(() =>
+      expect(canvasMocks.renderTypedTextToCanvas).toHaveBeenLastCalledWith(
+        'Ann',
+        expect.stringContaining('SignLite Homemade Apple'),
+        'signature',
+        { fillStyle: '#1B438A' }
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archival Navy' }));
+    await waitFor(() =>
+      expect(canvasMocks.renderTypedTextToCanvas).toHaveBeenLastCalledWith(
+        'Ann',
+        expect.anything(),
+        'signature',
+        { fillStyle: '#0F2544' }
+      )
+    );
+  });
+});
 
 describe('TypePad font readiness', () => {
   beforeEach(async () => {

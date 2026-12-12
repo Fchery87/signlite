@@ -5,9 +5,9 @@ import { STRINGS } from '../../lib/strings';
 import { Button, Modal } from '../ui';
 import { DrawPad } from './DrawPad';
 import { TypePad } from './TypePad';
+import { UploadPad } from './UploadPad';
 import { ImportExport } from './ImportExport';
 import { bufferToObjectUrl } from './canvas';
-import { uploadSignatureFile } from './uploadSignatureFile';
 import { ASSET_DRAG_TYPE } from '../editor/PlacementLayer';
 
 type LibraryTrayProps = {
@@ -33,6 +33,7 @@ export function LibraryTray({ onToast, onAddDate, onAddText, onAddCheck, onAddCr
   const [createOpen, setCreateOpen] = useState(false);
   const [drawOpen, setDrawOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<SignatureAsset | null>(null);
@@ -53,14 +54,14 @@ export function LibraryTray({ onToast, onAddDate, onAddText, onAddCheck, onAddCr
     [assets]
   );
 
-  const handleUpload = async (file: File | null) => {
+  const handleUpload = (file: File | null) => {
     if (!file) return;
-    const result = await uploadSignatureFile(file);
-    await refreshAssets();
-    onToast(result.ok ? STRINGS.library.imageSaved : result.message);
+    // The dedicated Upload Signature modal takes over from here: it previews
+    // the image, applies background removal, and saves on Save.
     if (inputRef.current) {
       inputRef.current.value = '';
     }
+    setUploadFile(file);
   };
 
   const handleRename = async (asset: SignatureAsset) => {
@@ -154,7 +155,7 @@ export function LibraryTray({ onToast, onAddDate, onAddText, onAddCheck, onAddCr
         hidden
         type="file"
         accept="image/png,image/jpeg"
-        onChange={(event) => void handleUpload(event.target.files?.[0] ?? null)}
+        onChange={(event) => handleUpload(event.target.files?.[0] ?? null)}
       />
 
       <div className="mt-4 flex-1 space-y-4 overflow-auto pr-1">
@@ -223,6 +224,13 @@ export function LibraryTray({ onToast, onAddDate, onAddText, onAddCheck, onAddCr
 
       <DrawPad open={drawOpen} onClose={() => setDrawOpen(false)} onSaved={() => void refreshAssets()} onToast={onToast} />
       <TypePad open={typeOpen} onClose={() => setTypeOpen(false)} onSaved={() => void refreshAssets()} onToast={onToast} />
+      <UploadPad
+        open={Boolean(uploadFile)}
+        file={uploadFile}
+        onClose={() => setUploadFile(null)}
+        onSaved={() => void refreshAssets()}
+        onToast={onToast}
+      />
       <Modal open={Boolean(deleteTarget)} title={STRINGS.library.deleteTitle} onClose={() => setDeleteTarget(null)}>
         <div className="space-y-4">
           <p className="text-body text-quiet">{STRINGS.library.deleteBody}</p>

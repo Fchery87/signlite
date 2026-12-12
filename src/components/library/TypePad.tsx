@@ -3,6 +3,8 @@ import { saveAsset } from '../../db/signatures';
 import { STRINGS } from '../../lib/strings';
 import { Button, Modal } from '../ui';
 import { canvasToPngBytes, ensureFontReady, renderTypedTextToCanvas } from './canvas';
+import { DEFAULT_SIGNATURE_INK } from './inks';
+import { InkSwatches } from './InkSwatches';
 
 type TypePadProps = {
   open: boolean;
@@ -22,6 +24,7 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
   const [kind, setKind] = useState<'signature' | 'initials'>('signature');
   const [value, setValue] = useState('');
   const [font, setFont] = useState<string>(fontOptions[0]?.value ?? 'cursive');
+  const [ink, setInk] = useState<string>(DEFAULT_SIGNATURE_INK);
   const [fontState, setFontState] = useState<FontState>('loading');
   const [preview, setPreview] = useState<{ src: string } | null>(null);
   const [fontCheckTick, setFontCheckTick] = useState(0);
@@ -53,14 +56,14 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
         setPreview(null);
         return;
       }
-      const canvas = renderTypedTextToCanvas(trimmed, font, kind);
+      const canvas = renderTypedTextToCanvas(trimmed, font, kind, { fillStyle: ink });
       setPreview({ src: canvas.toDataURL('image/png') });
       setFontState('ready');
     })();
     return () => {
       cancelled = true;
     };
-  }, [font, kind, value, fontCheckTick]);
+  }, [font, kind, value, ink, fontCheckTick]);
 
   const handleSave = async () => {
     const trimmed = value.trim();
@@ -72,7 +75,7 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
         onToast(STRINGS.library.fontNotReady);
         return;
       }
-      const canvas = renderTypedTextToCanvas(trimmed, font, kind);
+      const canvas = renderTypedTextToCanvas(trimmed, font, kind, { fillStyle: ink });
       await saveAsset({
         kind,
         source: 'typed',
@@ -121,16 +124,44 @@ export function TypePad({ open, onClose, onSaved, onToast }: TypePadProps) {
             className="focus-ring w-full rounded-xl border border-line px-3 py-2"
           />
         </label>
-        <label className="block text-sm text-ink">
-          <span className="mb-2 block font-medium">{STRINGS.library.styleLabel}</span>
-          <select value={font} onChange={(event) => setFont(event.target.value)} className="focus-ring w-full rounded-xl border border-line px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-caption font-medium text-quiet">
+            {STRINGS.library.inks.label}
+          </span>
+          <InkSwatches value={ink} onChange={setInk} />
+        </div>
+        <div>
+          <span className="mb-2 block text-sm font-medium text-ink">
+            {STRINGS.library.styleLabel}
+          </span>
+          <div className="grid grid-cols-2 gap-2">
             {fontOptions.map((option) => (
-              <option key={option.label} value={option.value}>
-                {option.label}
-              </option>
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={font === option.value}
+                onClick={() => setFont(option.value)}
+                className={`focus-ring rounded-xl border p-3 text-left transition ${
+                  font === option.value
+                    ? 'border-accent bg-accent-subtle'
+                    : 'border-line bg-surface hover:bg-mist'
+                }`}
+              >
+                <span className="flex h-12 items-center justify-center overflow-hidden">
+                  <span
+                    className="truncate text-3xl"
+                    style={{ fontFamily: option.value, color: ink }}
+                  >
+                    {value.trim() || option.label}
+                  </span>
+                </span>
+                <span className="mt-2 block text-caption text-quiet">
+                  {option.label}
+                </span>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        </div>
         <div className="rounded-2xl border border-line bg-mist/60 p-3">
           <div className="flex min-h-28 items-center justify-center rounded-xl bg-white p-4">
             {preview ? (

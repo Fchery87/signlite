@@ -127,12 +127,13 @@ describe('DrawPad', () => {
       <DrawPad open onClose={() => {}} onSaved={() => {}} onToast={() => {}} />
     );
     const canvas = drawSurface();
-    const lineTo = vi.fn();
+    const quadraticCurveTo = vi.fn();
     canvas.getContext = (() => ({
       clearRect() {},
       beginPath() {},
       moveTo() {},
-      lineTo,
+      lineTo() {},
+      quadraticCurveTo,
       stroke() {}
     })) as unknown as HTMLCanvasElement['getContext'];
     act(() => canvas.dispatchEvent(pointer('pointerdown', 10, 10)));
@@ -146,12 +147,14 @@ describe('DrawPad', () => {
         })
       )
     );
-    expect(lineTo).toHaveBeenCalledWith(30, 40);
-    expect(lineTo).toHaveBeenCalledWith(50, 60);
+    // Canvas points (20,20) -> (30,40) -> (50,60) smooth into two quadratics
+    // joined on the midpoint (40,50).
+    expect(quadraticCurveTo).toHaveBeenCalledWith(30, 40, 40, 50);
+    expect(quadraticCurveTo).toHaveBeenCalledWith(45, 55, 50, 60);
     act(() => canvas.dispatchEvent(pointer('lostpointercapture', 30, 30)));
-    lineTo.mockClear();
+    quadraticCurveTo.mockClear();
     act(() => canvas.dispatchEvent(pointer('pointermove', 40, 40)));
-    expect(lineTo).not.toHaveBeenCalled();
+    expect(quadraticCurveTo).not.toHaveBeenCalled();
     act(() => canvas.dispatchEvent(pointer('pointerdown', 40, 40)));
     act(() => screen.getByRole('button', { name: 'Clear' }).click());
     act(() => canvas.dispatchEvent(pointer('pointermove', 50, 50)));
@@ -211,9 +214,144 @@ describe('DrawPad', () => {
 
     window.removeEventListener('keydown', editorUndo);
   });
+
+  it('preselects Fountain Blue ink among the three archival swatches', () => {
+    render(
+      <DrawPad open onClose={() => {}} onSaved={() => {}} onToast={() => {}} />
+    );
+    expect(screen.getByRole('button', { name: 'Fountain Blue' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Charcoal' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(screen.getByRole('button', { name: 'Archival Navy' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
+
+  it('offers Fine, Medium, and Bold stroke weight with Medium preselected', () => {
+    render(
+      <DrawPad open onClose={() => {}} onSaved={() => {}} onToast={() => {}} />
+    );
+    expect(screen.getByRole('button', { name: 'Medium' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Fine' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    act(() => screen.getByRole('button', { name: 'Bold' }).click());
+    expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('re-renders strokes in the selected ink and weight', () => {
+    render(
+      <DrawPad open onClose={() => {}} onSaved={() => {}} onToast={() => {}} />
+    );
+    const canvas = drawSurface();
+    const calls: Record<string, unknown[]> = {};
+    canvas.getContext = (() => ({
+      clearRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      quadraticCurveTo() {},
+      stroke() {},
+      set strokeStyle(value: string) {
+        (calls.strokeStyle ??= []).push(value);
+      },
+      set lineWidth(value: number) {
+        (calls.lineWidth ??= []).push(value);
+      },
+      set lineCap(_value: string) {},
+      set lineJoin(_value: string) {}
+    })) as unknown as HTMLCanvasElement['getContext'];
+    act(() => canvas.dispatchEvent(pointer('pointerdown', 10, 10)));
+    act(() => canvas.dispatchEvent(pointer('pointerup', 30, 30)));
+    act(() => screen.getByRole('button', { name: 'Archival Navy' }).click());
+    expect(calls.strokeStyle!.at(-1)).toBe('#0F2544');
+    act(() => screen.getByRole('button', { name: 'Bold' }).click());
+    // A mouse stroke has no pressure samples, so the base weight applies.
+    expect(calls.lineWidth!.at(-1)).toBe(9);
+  });
+
+  it('shows a dashed baseline guide inside the canvas wrapper', () => {
+    const { container } = render(
+      <DrawPad open onClose={() => {}} onSaved={() => {}} onToast={() => {}} />
+    );
+    const guide = container.querySelector('.border-dashed');
+    expect(guide).not.toBeNull();
+    expect(guide!.className).toContain('pointer-events-none');
+    expect(guide!.getAttribute('aria-hidden')).toBe('true');
+  });
 });
 
 describe('renderStrokes', () => {
+  function surfaceRecording(
+    calls: Record<string, unknown[]> = {}
+  ): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => ({
+      clearRect() {},
+      beginPath() {},
+      moveTo(...args: unknown[]) {
+        (calls.moveTo ??= []).push(args);
+      },
+      lineTo(...args: unknown[]) {
+        (calls.lineTo ??= []).push(args);
+      },
+      quadraticCurveTo(...args: unknown[]) {
+        (calls.quadraticCurveTo ??= []).push(args);
+      },
+      stroke() {
+        (calls.stroke ??= []).push([]);
+      },
+      set strokeStyle(value: string) {
+        (calls.strokeStyle ??= []).push(value);
+      },
+      set lineWidth(value: number) {
+        (calls.lineWidth ??= []).push(value);
+      },
+      set lineCap(_value: string) {},
+      set lineJoin(_value: string) {}
+    })) as unknown as HTMLCanvasElement['getContext'];
+    return canvas;
+  }
+
+  it('renders smooth midpoint quadratic curves through the stroke', () => {
+    const calls: Record<string, unknown[]> = {};
+    renderStrokes(
+      surfaceRecording(calls),
+      [
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 20, y: 0 },
+          { x: 30, y: 0 }
+        ]
+      ],
+      { lineWidth: 6 }
+    );
+    // One quadratic per segment, each as its own path so width can vary,
+    // joined on midpoints (15,0) and (25,0); the final segment eases into the
+    // endpoint from its own midpoint control.
+    expect(calls.moveTo).toEqual([[0, 0], [15, 0], [25, 0]]);
+    expect(calls.quadraticCurveTo).toEqual([
+      [10, 0, 15, 0],
+      [20, 0, 25, 0],
+      [27.5, 0, 30, 0]
+    ]);
+    expect(calls.lineTo).toBeUndefined();
+  });
+
   it('renders a visible dot for a stationary down/up pair', () => {
     const canvas = document.createElement('canvas');
     const lineTo = vi.fn();
@@ -240,6 +378,7 @@ describe('renderStrokes', () => {
       beginPath() {},
       moveTo() {},
       lineTo() {},
+      quadraticCurveTo() {},
       stroke() {},
       set lineWidth(value: number) {
         widths.push(value);
@@ -272,6 +411,7 @@ describe('renderStrokes', () => {
       beginPath: () => {},
       moveTo: () => {},
       lineTo: () => {},
+      quadraticCurveTo: () => {},
       stroke: () => calls.push('stroke'),
       set strokeStyle(_v: string) {},
       set lineWidth(_v: number) {},
