@@ -55,39 +55,52 @@ function normalizeRect(rect: { x: number; y: number; w: number; h: number }) {
 }
 
 /** Renders text with the same lines, font, padding, and line boxes the export
- *  draws. Falls back to the plain span until the bundled font and metrics have
- *  loaded, so the box never renders empty mid-load. */
-function PlacedTextBody({ text, fontSize, boxW, boxH }: { text: string; fontSize: number; boxW: number; boxH: number }) {
+ *  draws. Inputs are PDF points; `scale` converts the shared layout to screen
+ *  pixels so every zoom level previews the true geometry. Falls back to the
+ *  plain span until the bundled font and metrics have loaded. */
+function PlacedTextBody({ text, fontSize, boxW, boxH, scale }: { text: string; fontSize: number; boxW: number; boxH: number; scale: number }) {
   const [layout, setLayout] = useState<(TextLayout & { family: string }) | null>(null);
+
+  const screenFontSize = Math.max(6, fontSize * scale);
+  const screenMaxWidth = Math.max((boxW - TEXT_PADDING.x * 2) * scale, screenFontSize);
+  const screenMaxHeight = Math.max((boxH - TEXT_PADDING.y * 2) * scale, screenFontSize);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const family = await ensureTextFontFamily();
       const next = await layoutText(text, {
-        fontSize,
-        maxWidthPx: Math.max(boxW - TEXT_PADDING.x * 2, fontSize),
-        maxHeightPx: Math.max(boxH - TEXT_PADDING.y * 2, fontSize)
+        fontSize: screenFontSize,
+        maxWidthPx: screenMaxWidth,
+        maxHeightPx: screenMaxHeight
       });
       if (!cancelled) setLayout({ ...next, family });
     })();
     return () => {
       cancelled = true;
     };
-  }, [boxH, boxW, fontSize, text]);
+  }, [screenMaxHeight, screenMaxWidth, screenFontSize, text]);
 
-  const size = Math.max(8, fontSize);
   if (!layout) {
     return (
-      <span className="pointer-events-none block h-full w-full overflow-hidden px-2 py-1 text-ink" style={{ fontSize: `${size}px`, lineHeight: 1.2 }}>
+      <span
+        className="pointer-events-none block h-full w-full overflow-hidden text-ink"
+        style={{ fontSize: `${screenFontSize}px`, lineHeight: 1.2, padding: `${TEXT_PADDING.y * scale}px ${TEXT_PADDING.x * scale}px` }}
+      >
         {text}
       </span>
     );
   }
   return (
     <span
-      className="pointer-events-none block h-full w-full overflow-hidden px-2 py-1 text-ink"
-      style={{ fontFamily: `"${layout.family}", sans-serif`, fontSize: `${size}px`, lineHeight: `${layout.lineHeightPx}px`, whiteSpace: 'pre' }}
+      className="pointer-events-none block h-full w-full overflow-hidden text-ink"
+      style={{
+        fontFamily: `"${layout.family}", sans-serif`,
+        fontSize: `${screenFontSize}px`,
+        lineHeight: `${layout.lineHeightPx}px`,
+        whiteSpace: 'pre',
+        padding: `${TEXT_PADDING.y * scale}px ${TEXT_PADDING.x * scale}px`
+      }}
     >
       {layout.lines.map((line, index) => (
         <span key={index} className="block" style={{ height: `${layout.lineHeightPx}px`, whiteSpace: 'pre' }}>
@@ -95,6 +108,29 @@ function PlacedTextBody({ text, fontSize, boxW, boxH }: { text: string; fontSize
         </span>
       ))}
     </span>
+  );
+}
+
+/** Vector stamp preview matching the flattened path geometry. */
+function PlacedStampBody({ type, scale }: { type: 'check' | 'cross'; scale: number }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <path
+        d={type === 'check' ? 'M 4 13 L 10 19 L 20 5' : 'M 4 4 L 20 20 M 20 4 L 4 20'}
+        fill="none"
+        stroke="#171614"
+        strokeWidth={2.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        style={{ padding: `${2 * scale}px` }}
+      />
+    </svg>
   );
 }
 
@@ -115,7 +151,7 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
   const stopGestureRef = useRef<(() => void) | null>(null);
   // One coalesce key per gesture so WorkSessionEditor creates one undo entry.
   const gestureKeyRef = useRef('');
-  const textInputRef = useRef<HTMLInputElement>(null);
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => () => stopGestureRef.current?.(), []);
   useEffect(() => {
@@ -151,9 +187,15 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
     }
   }, [isEditingText, mutationLocked, selected]);
 
+  const chosenDate = useMemo(() => {
+    if (placement.type !== 'date') return null;
+    const parsed = placement.dateISO ? new Date(`${placement.dateISO}T00:00:00`) : null;
+    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
+  }, [placement.dateISO, placement.type]);
+
   const displayValue =
     placement.type === 'date'
-      ? format(new Date(), placement.value || dateFormatValue)
+      ? format(chosenDate ?? new Date(), placement.value || dateFormatValue)
       : (placement.value ?? (placement.type === 'text' ? 'Text' : ''));
 
   const minClamp = useMemo(
@@ -310,9 +352,9 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
         {placement.type === 'signature' || placement.type === 'initials' ? (
           src ? <img src={src} alt={placement.type} className="pointer-events-none absolute inset-0 h-full w-full object-contain" draggable={false} /> : null
         ) : placement.type === 'text' && selected && isEditingText ? (
-          <input
+          <textarea
             ref={textInputRef}
-            aria-label="Element text"
+            aria-label={STRINGS.editor.textAreaLabel}
             value={placement.value ?? ''}
             disabled={mutationLocked}
             onChange={(event) => {
@@ -321,19 +363,29 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
             }}
             onBlur={() => setIsEditingText(false)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') {
+              // Enter inserts a newline (multiline); Escape commits.
+              if (event.key === 'Escape') {
+                event.preventDefault();
                 setIsEditingText(false);
               }
             }}
-            className="h-full w-full border-0 bg-transparent px-2 text-ink outline-none"
-            style={{ fontSize: `${placement.fontSize ?? 12}px` }}
+            className="h-full w-full resize-none border-0 bg-transparent text-ink outline-none"
+            style={{
+              fontSize: `${(placement.fontSize ?? 12) * scale}px`,
+              lineHeight: 1.2,
+              padding: `${4 * scale}px ${8 * scale}px`,
+              whiteSpace: 'pre-wrap'
+            }}
           />
+        ) : placement.type === 'check' || placement.type === 'cross' ? (
+          <PlacedStampBody type={placement.type} scale={scale} />
         ) : (
           <PlacedTextBody
             text={displayValue}
             fontSize={placement.fontSize ?? 12}
             boxW={placement.w * pageSize.w}
             boxH={placement.h * pageSize.h}
+            scale={scale}
           />
         )}
 
@@ -341,7 +393,7 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
           <div
             role="toolbar"
             aria-label="Selected element"
-            className="placement-toolbar editor-placement-toolbar flex items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface p-1.5 text-caption shadow-panel"
+            className="placement-toolbar editor-placement-toolbar flex items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface p-1.5 text-caption shadow-modal"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
@@ -357,18 +409,35 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
                 {STRINGS.buttons.edit}
               </button>
             ) : placement.type === 'date' ? (
-              <button
-                type="button"
-                className="focus-ring rounded-md px-2 py-1.5 hover:bg-mist disabled:opacity-50"
-                disabled={mutationLocked}
-                onClick={() => void cycleDateFormat()}
-              >
-                Cycle format
-              </button>
+              <>
+                <label className="flex items-center gap-1 px-1 text-quiet">
+                  <span>{STRINGS.editor.dateFieldLabel}</span>
+                  <input
+                    type="date"
+                    value={placement.dateISO ?? ''}
+                    disabled={mutationLocked}
+                    onChange={(event) => {
+                      // Empty or malformed picker values are ignored: the
+                      // placement keeps its previous effective date.
+                      if (!event.target.value) return;
+                      updatePlacement(documentId, placement.id, { dateISO: event.target.value }, `dateISO:${placement.id}`);
+                    }}
+                    className="focus-ring rounded-md border border-line bg-mist px-1.5 py-1 text-ink disabled:opacity-50"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="focus-ring rounded-md px-2 py-1.5 hover:bg-mist disabled:opacity-50"
+                  disabled={mutationLocked}
+                  onClick={() => void cycleDateFormat()}
+                >
+                  {STRINGS.editor.cycleFormat}
+                </button>
+              </>
             ) : null}
             {placement.type === 'text' || placement.type === 'date' ? (
               <label className="flex items-center gap-1 px-1 text-quiet">
-                <span>Size</span>
+                <span>{STRINGS.editor.sizeLabel}</span>
                 <input
                   type="number"
                   min={8}
@@ -407,7 +476,7 @@ export function PlacedElement({ documentId, pageSize, placement, scale, selected
                 className="focus-ring rounded-md px-2 py-1.5 text-quiet hover:bg-mist"
                 onClick={() => setSelection(documentId, null)}
               >
-                Deselect
+                {STRINGS.editor.deselect}
               </button>
             </div>
             <div role="group" aria-label="Delete element" className="ml-1 border-l border-line pl-2">

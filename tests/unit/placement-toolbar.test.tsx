@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 describe('selected-element toolbar', () => {
-  it.each(['text', 'date', 'signature', 'initials'] as const)('identifies the selected %s and preserves action names', async (type) => {
+  it.each(['text', 'date', 'signature', 'initials', 'check', 'cross'] as const)('identifies the selected %s and preserves action names', async (type) => {
     await act(async () => { render(<SelectedElement element={{ ...placement, type, value: type === 'date' ? 'MMM d, yyyy' : placement.value }} />); });
     const toolbar = within(screen.getByRole('toolbar', { name: 'Selected element' }));
     expect(toolbar.getByText(type[0]!.toUpperCase() + type.slice(1), { exact: true })).toBeVisible();
@@ -52,8 +52,50 @@ describe('selected-element toolbar', () => {
     expect(screen.queryByRole('button', { name: 'Resize se' })).not.toBeInTheDocument();
   });
 
-  it('keeps Deselect available while mutations are locked', async () => {
-    await act(async () => { render(<SelectedElement />); });
+  it('exposes a native effective-date input that persists the chosen ISO date', async () => {
+    const datePlacement: Placement = { ...placement, type: 'date', value: 'yyyy-MM-dd', dateISO: '2026-01-15' };
+    await act(async () => { render(<SelectedElement element={datePlacement} />); });
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Selected element' }));
+    const input = toolbar.getByLabelText('Effective date') as HTMLInputElement;
+    expect(input).toHaveValue('2026-01-15');
+
+    await act(async () => { fireEvent.change(input, { target: { value: '2026-03-01' } }); });
+    expect(sessionStoreTestHarness.getState().session.documents[0]?.placements[0]?.dateISO).toBe('2026-03-01');
+
+    // Empty picker values are ignored: the previous date survives.
+    await act(async () => { fireEvent.change(input, { target: { value: '' } }); });
+    expect(sessionStoreTestHarness.getState().session.documents[0]?.placements[0]?.dateISO).toBe('2026-03-01');
+  });
+
+  it('scales the inline multiline editor with the viewport zoom', async () => {
+    await act(async () => { render(<SelectedElement element={{ ...placement, value: 'First line' }} />); });
+    const button = screen.getByRole('button', { name: 'Text' });
+    await act(async () => { fireEvent.doubleClick(button); });
+    const editor = screen.getByLabelText('Element text') as HTMLTextAreaElement;
+    // 12pt at scale 1 renders at 12 CSS px; the tag proves multiline entry.
+    expect(editor.style.fontSize).toBe('12px');
+    expect(editor.tagName).toBe('TEXTAREA');
+  });
+
+  it('scales text previews proportionally with zoom', async () => {
+    const { unmount } = render(<SelectedElement element={{ ...placement, value: 'Hello' }} />);
+    let preview = screen.getByRole('button', { name: 'Text' }).querySelector('span');
+    const atScale1 = preview?.style.fontSize;
+    unmount();
+
+    const scaled: Placement = { ...placement, value: 'Hello' };
+    const { unmount: unmount2 } = render(
+      <PlacedElement documentId="toolbar-doc" pageSize={{ w: 200, h: 100 }} placement={scaled} scale={1.5} selected />
+    );
+    preview = screen.getByRole('button', { name: 'Text' }).querySelector('span');
+    const atScale15 = preview?.style.fontSize;
+    unmount2();
+
+    expect(atScale1).toBe('12px');
+    expect(atScale15).toBe('18px');
+  });
+
+  it('keeps Deselect available while mutations are locked', async () => {    await act(async () => { render(<SelectedElement />); });
     act(() => { sessionStoreTestHarness.getState().acquireMutationLease('Export'); });
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Deselect' }));

@@ -1,9 +1,10 @@
 import { format } from 'date-fns';
 import { degrees, PDFDocument, rgb } from 'pdf-lib';
+import type { PDFPage } from 'pdf-lib';
 import type { Placement, SessionDocument, SignatureSnapshotMap } from '../db/schema';
 import { getDateFormat } from '../db/signatures';
 import { STRINGS } from '../lib/strings';
-import { normalizedToPdf, pdfPointFromViewer, viewerRectToPdf } from './coords';
+import { normalizedToPdf, pdfPointFromViewer, viewerRectToPdf, type PageGeometry } from './coords';
 import { findUnsupportedCharacters, getEmbeddedFontBytes, layoutText, TEXT_PADDING } from './textLayout';
 import { applyExportPolicy, PdfExportPolicyError } from './exportPolicy';
 
@@ -27,7 +28,12 @@ function getPlacementText(value: string | undefined, fallback: string) {
 export function resolvePlacementText(placement: Placement, options: FlattenOptions): string | null {
   const raw = placement.type === 'date' ? getPlacementText(placement.value, options.dateFormat ?? getDateFormat()) : getPlacementText(placement.value, '');
   if (!raw) return null;
-  return placement.type === 'date' ? format(new Date(options.resolvedAt ?? Date.now()), raw) : raw;
+  if (placement.type !== 'date') return raw;
+  // A placement's chosen date wins; absent or invalid input falls back to the
+  // attempt's shared instant so a bad date picker value cannot corrupt output.
+  const chosen = placement.dateISO ? new Date(`${placement.dateISO}T00:00:00`) : null;
+  const valid = chosen !== null && !Number.isNaN(chosen.getTime());
+  return format(valid ? chosen! : new Date(options.resolvedAt ?? Date.now()), raw);
 }
 
 async function resolveAssetBytes(placement: Placement, options: FlattenOptions) {
@@ -50,6 +56,52 @@ export function placementsText(document: SessionDocument, options: FlattenOption
     .filter((placement) => placement.type === 'text' || placement.type === 'date')
     .map((placement) => resolvePlacementText(placement, options))
     .filter((text): text is string => text !== null);
+}
+
+/** Ink color for vector stamps: Atelier Paper charcoal-iron #171614. */
+const STAMP_INK = rgb(0x17 / 255, 0x16 / 255, 0x14 / 255);
+
+/** A 24×24 SVG viewBox per stamp, stroked (not filled) so the mark reads as
+ *  drawn ink rather than a solid blob at every size. */
+const STAMP_PATHS: Record<'check' | 'cross', string> = {
+  check: 'M 4 13 L 10 19 L 20 5',
+  cross: 'M 4 4 L 20 20 M 20 4 L 4 20'
+};
+
+/** Draws check/cross stamps as crisp vector paths, mapped through the same
+ *  page geometry as text and images so rotated/cropped pages stay true. */
+function drawStampPath(page: PDFPage, placement: Placement, geometry: PageGeometry | undefined) {
+  const kind = placement.type === 'check' || placement.type === 'cross' ? placement.type : null;
+  if (!kind) return;
+  const boxW = placement.w * (geometry?.width ?? page.getWidth());
+  const boxH = placement.h * (geometry?.height ?? page.getHeight());
+  const fit = Math.max(0.2, Math.min(boxW / 24, boxH / 24) * 0.8);
+  const offsetX = (boxW - 24 * fit) / 2;
+  const offsetY = (boxH - 24 * fit) / 2;
+  const borderWidth = Math.min(6, Math.max(1.25, fit * 2.4));
+
+  if (geometry) {
+    const { rotation } = viewerRectToPdf(placement, geometry);
+    const anchor = pdfPointFromViewer(placement.x * geometry.width + offsetX, placement.y * geometry.height + offsetY, geometry);
+    page.drawSvgPath(STAMP_PATHS[kind], {
+      x: anchor.x,
+      y: anchor.y,
+      scale: fit,
+      rotate: degrees(rotation),
+      borderColor: STAMP_INK,
+      borderWidth
+    });
+    return;
+  }
+  const { width, height } = page.getSize();
+  const rect = normalizedToPdf(placement, { w: width, h: height });
+  page.drawSvgPath(STAMP_PATHS[kind], {
+    x: rect.x + offsetX,
+    y: rect.y + rect.h - offsetY,
+    scale: fit,
+    borderColor: STAMP_INK,
+    borderWidth
+  });
 }
 
 /** Refuses to export text the bundled font cannot draw, with a message naming
@@ -128,6 +180,11 @@ export async function flattenDocument(document: SessionDocument, options: Flatte
           width: image.width * fit,
           height: image.height * fit
         });
+        continue;
+      }
+
+      if (placement.type === 'check' || placement.type === 'cross') {
+        drawStampPath(page, placement, geometry);
         continue;
       }
 

@@ -14,7 +14,7 @@ import { placementLabel } from '../../lib/placements';
 import { LibraryTray } from '../library/LibraryTray';
 import { getDateFormat, hydrateSignaturePrefs } from '../../db/signatures';
 import { COMMIT_REFUSALS, createSessionDocument, downloadBlob, getFileValidationError, REJECTION_REASONS, signedPdfFileName } from '../../lib/files';
-import type { SessionDocument, SignatureAsset } from '../../db/schema';
+import type { Placement, SessionDocument, SignatureAsset } from '../../db/schema';
 
 type ZoomOption = 'fit' | 'width' | 1 | 1.5;
 
@@ -224,7 +224,7 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
   const scale = zoom === 'fit' ? fitPageScale : zoom === 'width' ? fitWidthScale : zoom;
   const hasPlacements = (selectedDocument?.placements.length ?? 0) > 0;
 
-  const announcePlacement = useCallback((type: SignatureAsset['kind'] | 'date' | 'text', pageIndex: number) => {
+  const announcePlacement = useCallback((type: Placement['type'], pageIndex: number) => {
     setAnnouncement(STRINGS.announcements.placedOnPage(placementLabel(type), pageIndex + 1));
   }, []);
 
@@ -237,7 +237,7 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
   }, [onToast]);
 
   const placeSpecialElement = useCallback(
-    (type: 'date' | 'text', stamp = false) => {
+    (type: 'date' | 'text' | 'check' | 'cross', stamp = false) => {
       const pageSize = selectedDocument?.pageSizes[activePage];
       if (!selectedDocument || !pageSize) return;
       const id = crypto.randomUUID();
@@ -247,13 +247,15 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
         pageIndex: activePage,
         x: 0.1,
         y: 0.1,
-        w: type === 'date' ? 0.25 : 0.3,
-        h: type === 'date' ? 0.06 : MIN_PLACEMENT_HEIGHT,
-        value: type === 'date' ? dateFormat : 'Text',
-        fontSize: 12
+        w: type === 'date' ? 0.25 : type === 'text' ? 0.3 : 0.09,
+        h: type === 'date' ? 0.06 : type === 'text' ? MIN_PLACEMENT_HEIGHT : 0.09,
+        value: type === 'date' ? dateFormat : type === 'text' ? 'Text' : undefined,
+        // A date field's effective date defaults to the day it was placed.
+        dateISO: type === 'date' ? new Date().toISOString().slice(0, 10) : undefined,
+        fontSize: type === 'date' || type === 'text' ? 12 : undefined
       });
       announcePlacement(type, activePage);
-      onToast(type === 'date' ? STRINGS.editor.dateAdded : STRINGS.editor.textAdded);
+      onToast(type === 'date' ? STRINGS.editor.dateAdded : type === 'text' ? STRINGS.editor.textAdded : STRINGS.editor.stampAdded(placementLabel(type)));
       setLibraryOpen(false);
       if (stamp) {
         reportStamp(placementLabel(type), stampPlacementOnEveryPage(selectedDocument.docId, id));
@@ -581,8 +583,12 @@ export function EditorView({ onToast, appBrand, appUtilities }: EditorViewProps)
               onToast={onToast}
               onAddDate={() => placeSpecialElement('date')}
               onAddText={() => placeSpecialElement('text')}
+              onAddCheck={() => placeSpecialElement('check')}
+              onAddCross={() => placeSpecialElement('cross')}
               onStampDate={() => placeSpecialElement('date', true)}
               onStampText={() => placeSpecialElement('text', true)}
+              onStampCheck={() => placeSpecialElement('check', true)}
+              onStampCross={() => placeSpecialElement('cross', true)}
               onPlaceAsset={handlePlaceAsset}
               onArmAsset={(asset) => { openDocument(selectedDocument.docId, asset); setLibraryOpen(false); }}
               onStampEveryPage={handleStampAsset}

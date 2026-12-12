@@ -71,8 +71,8 @@ test('restores a batch session and downloads a quiet signed zip', async ({ page 
   const placedText = page.getByTestId('placement-layer').getByRole('button', { name: 'Text', exact: true }).last();
   await placedText.click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.locator('main input[value="Text"]').last().fill(BATCH_SENTINEL);
-  await page.keyboard.press('Tab');
+  await page.locator('main textarea').last().fill(BATCH_SENTINEL);
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'All documents' }).click();
   await page.getByRole('button', { name: 'More actions for batch-03.pdf' }).click();

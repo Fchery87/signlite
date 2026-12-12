@@ -8,6 +8,10 @@ export function placementLabel(type: Placement['type']): string {
       return 'Date';
     case 'text':
       return 'Text';
+    case 'check':
+      return 'Check';
+    case 'cross':
+      return 'Cross';
     default:
       return 'Signature';
   }

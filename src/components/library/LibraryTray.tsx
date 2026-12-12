@@ -14,8 +14,12 @@ type LibraryTrayProps = {
   onToast: (message: string) => void;
   onAddDate?: () => void;
   onAddText?: () => void;
+  onAddCheck?: () => void;
+  onAddCross?: () => void;
   onStampDate?: () => void;
   onStampText?: () => void;
+  onStampCheck?: () => void;
+  onStampCross?: () => void;
   onPlaceAsset?: (asset: SignatureAsset) => void;
   onArmAsset?: (asset: SignatureAsset) => void;
   onStampEveryPage?: (asset: SignatureAsset) => void;
@@ -23,7 +27,7 @@ type LibraryTrayProps = {
   placementDisabled?: boolean;
 };
 
-export function LibraryTray({ onToast, onAddDate, onAddText, onStampDate, onStampText, onPlaceAsset, onArmAsset, onStampEveryPage, activePage = 0, placementDisabled = false }: LibraryTrayProps) {
+export function LibraryTray({ onToast, onAddDate, onAddText, onAddCheck, onAddCross, onStampDate, onStampText, onStampCheck, onStampCross, onPlaceAsset, onArmAsset, onStampEveryPage, activePage = 0, placementDisabled = false }: LibraryTrayProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [assets, setAssets] = useState<SignatureAsset[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -113,21 +117,33 @@ export function LibraryTray({ onToast, onAddDate, onAddText, onStampDate, onStam
       <div className="mt-5">
         <p className="text-caption font-medium text-quiet">Add to this document</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={onAddDate} disabled={placementDisabled} title="Add a date field">
+        <Button variant="secondary" onClick={onAddDate} disabled={placementDisabled} title={STRINGS.library.addDateField}>
           {STRINGS.library.date}
         </Button>
-        <Button variant="secondary" onClick={onAddText} disabled={placementDisabled} title="Add a text field">
+        <Button variant="secondary" onClick={onAddText} disabled={placementDisabled} title={STRINGS.library.addTextField}>
           {STRINGS.library.text}
+        </Button>
+        <Button variant="secondary" onClick={onAddCheck} disabled={placementDisabled || !onAddCheck} title={STRINGS.library.addCheckStamp}>
+          {STRINGS.library.check} ✓
+        </Button>
+        <Button variant="secondary" onClick={onAddCross} disabled={placementDisabled || !onAddCross} title={STRINGS.library.addCrossStamp}>
+          {STRINGS.library.cross} ✕
         </Button>
         </div>
         <details className="mt-2">
-          <summary className="focus-ring w-fit cursor-pointer rounded py-1 text-caption text-quiet">Repeat on every page</summary>
+          <summary className="focus-ring w-fit cursor-pointer rounded py-1 text-caption text-quiet">{STRINGS.library.repeatEveryPage}</summary>
           <div className="mt-2 grid gap-2">
         <Button variant="secondary" onClick={onStampDate} disabled={placementDisabled || !onStampDate}>
           {STRINGS.buttons.placeDateOnEveryPage}
         </Button>
         <Button variant="secondary" onClick={onStampText} disabled={placementDisabled || !onStampText}>
           {STRINGS.buttons.placeTextOnEveryPage}
+        </Button>
+        <Button variant="secondary" onClick={onStampCheck} disabled={placementDisabled || !onStampCheck}>
+          {STRINGS.buttons.placeCheckOnEveryPage}
+        </Button>
+        <Button variant="secondary" onClick={onStampCross} disabled={placementDisabled || !onStampCross}>
+          {STRINGS.buttons.placeCrossOnEveryPage}
         </Button>
         </div>
         </details>

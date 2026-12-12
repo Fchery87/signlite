@@ -103,7 +103,7 @@ export type AddSignaturePlacementRequest = {
   placement: SignaturePlacementInput;
 };
 
-export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'fontSize'>>;
+export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'dateISO' | 'fontSize'>>;
 
 export type UpdatePlacementRequest = {
   docId: string;
@@ -374,8 +374,9 @@ export async function addSignaturePlacement(
  * Adds a text or date Placement with validation, history, and selection.
  */
 export function addTextPlacement(session: WorkSession, history: History, request: AddTextPlacementRequest): EditorResult {
-  if (request.placement.type !== 'text' && request.placement.type !== 'date') {
-    return { ok: false, error: { reason: 'unsupported-placement', message: 'Only text and date Placements use this action' } };
+  const stampable: Array<Placement['type']> = ['text', 'date', 'check', 'cross'];
+  if (!stampable.includes(request.placement.type)) {
+    return { ok: false, error: { reason: 'unsupported-placement', message: 'Only text, date, check, and cross Placements use this action' } };
   }
   const error = validateDocAndPage(session, request.docId, request.placement.pageIndex)
     ?? validateTextValue(request.placement)

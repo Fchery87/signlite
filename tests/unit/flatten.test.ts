@@ -5,8 +5,8 @@ import { degrees, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 // three seconds of one-time setup in jsdom on top of each test's PDF work. The
 // default 5 s budget measures that setup, not a hang.
 vi.setConfig({ testTimeout: 120_000 });
-import { flattenDocument } from '../../src/pdf/flatten';
-import type { SessionDocument, SignatureSnapshotMap } from '../../src/db/schema';
+import { flattenDocument, resolvePlacementText } from '../../src/pdf/flatten';
+import type { Placement, SessionDocument, SignatureSnapshotMap } from '../../src/db/schema';
 
 const PNG_BYTES = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7WQAAAAASUVORK5CYII='),
@@ -146,6 +146,48 @@ describe('flattenDocument', () => {
     await expect(flattenDocument(document, { snapshots: {} })).rejects.toThrow(
       "Couldn't write contract.pdf. Try re-saving the PDF from its source."
     );
+  });
+
+  it('renders the chosen custom date, not today', async () => {
+    // Fake timers pin "today" to 2026-07-06; the placement's own date must win.
+    // resolvePlacementText is the single source both the coverage check and
+    // the flatten draw use, so this pins the resolution itself.
+    const placement: Placement = { id: 'date-1', type: 'date', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.08, value: 'yyyy-MM-dd', dateISO: '2026-01-15', fontSize: 12 };
+    const resolvedAt = new Date('2026-07-06T12:00:00Z').getTime();
+    expect(resolvePlacementText(placement, { dateFormat: 'yyyy-MM-dd', resolvedAt })).toBe('2026-01-15');
+  });
+
+  it('falls back to the attempt instant when a date input holds an invalid string', async () => {
+    const invalid: Placement = { id: 'date-1', type: 'date', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.08, value: 'yyyy-MM-dd', dateISO: 'not-a-date', fontSize: 12 };
+    const missing: Placement = { id: 'date-2', type: 'date', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.08, value: 'yyyy-MM-dd', fontSize: 12 };
+    const resolvedAt = new Date('2026-07-06T12:00:00Z').getTime();
+    expect(resolvePlacementText(invalid, { dateFormat: 'yyyy-MM-dd', resolvedAt })).toBe('2026-07-06');
+    expect(resolvePlacementText(missing, { dateFormat: 'yyyy-MM-dd', resolvedAt })).toBe('2026-07-06');
+  });
+
+  it('draws a check stamp as a stroked vector path', async () => {
+    const document = await makeDocument([
+      { id: 'check-1', type: 'check', pageIndex: 0, x: 0.1, y: 0.1, w: 0.12, h: 0.12 }
+    ]);
+
+    const output = await flattenDocument(document, { snapshots: SNAPSHOTS, dateFormat: 'yyyy-MM-dd' });
+    const content = inflateContentStreams(output);
+    // pdf-lib emits the SVG path as move/line segments closed by a stroke.
+    expect(content).toMatch(/\bm\b/);
+    expect(content).toMatch(/\bl\b/);
+    expect(content).toMatch(/\bS\r?\n/);
+  });
+
+  it('draws a cross stamp as two stroked diagonals', async () => {
+    const document = await makeDocument([
+      { id: 'cross-1', type: 'cross', pageIndex: 0, x: 0.1, y: 0.1, w: 0.12, h: 0.12 }
+    ]);
+
+    const output = await flattenDocument(document, { snapshots: SNAPSHOTS, dateFormat: 'yyyy-MM-dd' });
+    const content = inflateContentStreams(output);
+    // Two subpaths for the two diagonals.
+    expect(content.match(/\bm\b/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(content).toMatch(/\bS\r?\n/);
   });
 
   it('fails instead of silently dropping a signature placement with no snapshotId', async () => {
