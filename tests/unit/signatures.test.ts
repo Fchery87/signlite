@@ -1,4 +1,19 @@
 import { deleteAsset, exportLibrary, getAsset, importLibrary, listAssets, saveAsset, updateAsset } from '../../src/db/signatures';
+import { deletePreset, listPresets, savePreset } from '../../src/lib/presets';
+import type { Placement, SignatureSnapshotMap } from '../../src/db/schema';
+
+const PNG_1x1 = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7WQAAAAASUVORK5CYII='),
+  (value) => value.charCodeAt(0)
+).buffer;
+
+const SNAPSHOTS: SignatureSnapshotMap = {
+  'snap-1': { id: 'snap-1', kind: 'signature', pngBytes: PNG_1x1, width: 1, height: 1 }
+};
+
+const PRESET_PLACEMENTS: Placement[] = [
+  { id: 'p1', type: 'signature', snapshotId: 'snap-1', pageIndex: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1, anchor: 'last' }
+];
 import * as schema from '../../src/db/schema';
 import { deflateSync } from 'node:zlib';
 
@@ -184,6 +199,59 @@ function importEnvelope(signatures: unknown[], fileSize?: number) {
 }
 
 describe('import envelope validation', () => {
+  it('round-trips presets through a version 2 envelope and imports them', async () => {
+    for (const preset of await listPresets()) await deletePreset(preset.id);
+    const saved = await savePreset('Renewal Pack', PRESET_PLACEMENTS, SNAPSHOTS);
+    const blob = await exportLibrary();
+    const envelope = JSON.parse(await readBlobText(blob));
+    expect(envelope.version).toBe(2);
+    expect(envelope.placementPresets).toHaveLength(1);
+
+    await deletePreset(saved.id);
+    expect(await listPresets()).toEqual([]);
+
+    const result = await importLibrary(new File([await readBlobText(blob)], 'library-v2.json', { type: 'application/json' }));
+    expect(result.addedPresets).toBe(1);
+    const restored = await listPresets();
+    expect(restored).toHaveLength(1);
+    expect(restored[0]?.name).toBe('Renewal Pack');
+    expect(restored[0]?.placements[0]?.anchor).toBe('last');
+    expect(Object.keys(restored[0]?.snapshots ?? {})).toContain('snap-1');
+  });
+
+  it('imports a version 1 envelope cleanly without touching presets', async () => {
+    for (const preset of await listPresets()) await deletePreset(preset.id);
+    const asset = {
+      id: 'v1-asset', kind: 'signature', source: 'drawn',
+      pngBytes: btoa(String.fromCharCode(...new Uint8Array(PNG_1x1))),
+      width: 1, height: 1, label: 'Old', createdAt: 1, lastUsedAt: 1
+    };
+    const saved = await savePreset('Keep me', PRESET_PLACEMENTS, SNAPSHOTS);
+
+    const result = await importLibrary(new File([JSON.stringify({ version: 1, signatures: [asset] })], 'v1.json', { type: 'application/json' }));
+    expect(result.addedPresets ?? 0).toBe(0);
+    expect((await listPresets()).map((preset) => preset.id)).toEqual([saved.id]);
+    expect(await getAsset('v1-asset')).not.toBeNull();
+  });
+
+  it('rejects a version 2 envelope with malformed presets without writing anything', async () => {
+    for (const preset of await listPresets()) await deletePreset(preset.id);
+    const asset = {
+      id: 'clean-asset', kind: 'signature', source: 'drawn',
+      pngBytes: btoa(String.fromCharCode(...new Uint8Array(PNG_1x1))),
+      width: 1, height: 1, label: 'Clean', createdAt: 1, lastUsedAt: 1
+    };
+    const badEnvelope = {
+      version: 2,
+      signatures: [asset],
+      placementPresets: [{ id: '', name: '', createdAt: 'nope', placements: 'many', snapshots: {} }]
+    };
+    await expect(
+      importLibrary(new File([JSON.stringify(badEnvelope)], 'bad-v2.json', { type: 'application/json' }))
+    ).rejects.toThrow();
+    expect(await getAsset('clean-asset')).toBeNull();
+  });
+
   beforeEach(async () => {
     await clearLibrary();
   });

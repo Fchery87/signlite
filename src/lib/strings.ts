@@ -21,6 +21,12 @@ export type SignliteErrorCode =
 
 export const STRINGS = {
   appName: 'SignLite',
+  preset: {
+    invalidName: 'Preset name must be 1-100 characters.',
+    tooManyPlacements: 'Presets hold up to 100 placements.',
+    tooManyPresets: 'Up to 50 presets are kept. Delete one to save another.',
+    missingSnapshot: 'A signature in this layout is no longer available.'
+  },
   privacy: {
     chip: '0 network requests · Offline ready',
     modalTitle: 'Zero-Network Verification',

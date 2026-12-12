@@ -1,5 +1,6 @@
-import { openSignliteDb, type Prefs, type SignatureAsset } from './schema';
+import { openSignliteDb, type Prefs, type PlacementPreset, type SignatureAsset, type SignatureSnapshot } from './schema';
 import { STRINGS } from '../lib/strings';
+import { MAX_PRESETS, MAX_PRESET_PLACEMENTS } from '../lib/presets';
 import {
   dimensionsExceedProcessingCaps,
   IMPORT_MAX_ASSETS,
@@ -15,6 +16,12 @@ export type UpdateAssetInput = Partial<Pick<SignatureAsset, 'label' | 'lastUsedA
 type ExportEnvelope = {
   version: 1;
   signatures: Array<Omit<SignatureAsset, 'pngBytes'> & { pngBytes: string }>;
+} | {
+  version: 2;
+  signatures: Array<Omit<SignatureAsset, 'pngBytes'> & { pngBytes: string }>;
+  placementPresets: Array<Omit<PlacementPreset, 'snapshots'> & {
+    snapshots: Record<string, Omit<SignatureSnapshot, 'pngBytes'> & { pngBytes: string }>;
+  }>;
 };
 
 class MemoryStore {
@@ -120,7 +127,7 @@ function pngIsComplete(bytes: Uint8Array) {
   return bytes[end] === 0x49 && bytes[end + 1] === 0x45 && bytes[end + 2] === 0x4e && bytes[end + 3] === 0x44;
 }
 
-type ValidatedImport = { assets: SignatureAsset[]; identicalDuplicates: number };
+type ValidatedImport = { assets: SignatureAsset[]; identicalDuplicates: number; presets: PlacementPreset[] };
 
 function assetsEqual(left: SignatureAsset, right: SignatureAsset) {
   const leftBytes = new Uint8Array(left.pngBytes);
@@ -134,17 +141,21 @@ function assetsEqual(left: SignatureAsset, right: SignatureAsset) {
 
 /** Validates and decodes the whole envelope before anything is written: a
  *  failed import must leave every previous record unchanged. */
-async function validateImportEnvelope(payload: unknown): Promise<ValidatedImport> {
+async function validateImportEnvelope(payload: unknown): Promise<ValidatedImport & { presets: PlacementPreset[] }> {
   if (typeof payload !== 'object' || payload === null) {
     throw new Error(STRINGS.errors['import-invalid']);
   }
 
   const version = 'version' in payload ? payload.version : undefined;
   const signatures = 'signatures' in payload ? payload.signatures : undefined;
-  if (version !== 1 || !Array.isArray(signatures)) {
+  if ((version !== 1 && version !== 2) || !Array.isArray(signatures)) {
     throw new Error(STRINGS.errors['import-invalid']);
   }
-  if (signatures.length > IMPORT_MAX_ASSETS) {
+  const presetsPayload = version === 2 && 'placementPresets' in payload ? payload.placementPresets : [];
+  if (!Array.isArray(presetsPayload)) {
+    throw new Error(STRINGS.errors['import-invalid']);
+  }
+  if (signatures.length > IMPORT_MAX_ASSETS || presetsPayload.length > MAX_PRESETS) {
     throw new Error(STRINGS.errors['import-too-many']);
   }
 
@@ -230,7 +241,86 @@ async function validateImportEnvelope(payload: unknown): Promise<ValidatedImport
     byId.set(asset.id, asset);
   }
 
-  return { assets: Array.from(byId.values()), identicalDuplicates };
+  const presets = version === 2 ? validateImportPresets(presetsPayload, decodedTotal) : [];
+  return { assets: Array.from(byId.values()), identicalDuplicates, presets };
+}
+
+/** Validates the preset array of a version 2 envelope: shape, ceilings, and
+ *  that every referenced snapshot decodes as a complete PNG within budget.
+ *  `decodedSoFar` is the signatures' byte total — the two budgets are shared. */
+function validateImportPresets(payload: unknown[], decodedSoFar: number): PlacementPreset[] {
+  const invalid = () => new Error(STRINGS.errors['import-invalid']);
+  let decodedTotal = decodedSoFar;
+  const presets: PlacementPreset[] = [];
+
+  for (const item of payload) {
+    if (typeof item !== 'object' || item === null) throw invalid();
+    const candidate = item as Record<string, unknown>;
+    if (
+      typeof candidate.id !== 'string' || candidate.id.length === 0 ||
+      typeof candidate.name !== 'string' || candidate.name.trim().length === 0 ||
+      typeof candidate.createdAt !== 'number' || !Number.isFinite(candidate.createdAt) ||
+      !Array.isArray(candidate.placements) || candidate.placements.length > MAX_PRESET_PLACEMENTS ||
+      typeof candidate.snapshots !== 'object' || candidate.snapshots === null
+    ) {
+      throw invalid();
+    }
+    const placements = (candidate.placements as Record<string, unknown>[]).map((placement) => {
+      if (typeof placement !== 'object' || placement === null) throw invalid();
+      const p = placement as Record<string, unknown>;
+      if (
+        typeof p.id !== 'string' || p.id.length === 0 ||
+        (p.type !== 'signature' && p.type !== 'initials' && p.type !== 'date' && p.type !== 'text' && p.type !== 'check' && p.type !== 'cross') ||
+        typeof p.pageIndex !== 'number' || !Number.isInteger(p.pageIndex) || p.pageIndex < 0 ||
+        typeof p.x !== 'number' || !Number.isFinite(p.x) || typeof p.y !== 'number' || !Number.isFinite(p.y) ||
+        typeof p.w !== 'number' || !Number.isFinite(p.w) || p.w <= 0 ||
+        typeof p.h !== 'number' || !Number.isFinite(p.h) || p.h <= 0 ||
+        (p.anchor !== undefined && p.anchor !== 'fixed' && p.anchor !== 'last')
+      ) {
+        throw invalid();
+      }
+      return { ...p } as unknown as PlacementPreset['placements'][number];
+    });
+
+    const snapshots: PlacementPreset['snapshots'] = {};
+    const snapshotEntries = Object.entries(candidate.snapshots as Record<string, unknown>);
+    if (snapshotEntries.length > IMPORT_MAX_ASSETS) throw new Error(STRINGS.errors['import-too-many']);
+    for (const [snapshotId, snapshot] of snapshotEntries) {
+      if (typeof snapshot !== 'object' || snapshot === null) throw invalid();
+      const s = snapshot as Record<string, unknown>;
+      if (
+        (s.kind !== 'signature' && s.kind !== 'initials') ||
+        typeof s.pngBytes !== 'string' ||
+        typeof s.width !== 'number' || !Number.isInteger(s.width) || s.width <= 0 ||
+        typeof s.height !== 'number' || !Number.isInteger(s.height) || s.height <= 0 ||
+        dimensionsExceedProcessingCaps({ width: s.width, height: s.height }) ||
+        !isValidBase64(s.pngBytes)
+      ) {
+        throw invalid();
+      }
+      const impliedBytes = impliedDecodedBytes(s.pngBytes);
+      if (impliedBytes > IMPORT_MAX_PNG_BYTES) throw invalid();
+      decodedTotal += impliedBytes;
+      if (decodedTotal > IMPORT_MAX_DECODED_BYTES) {
+        throw new Error(STRINGS.errors['import-too-large']);
+      }
+      const png = atob(s.pngBytes);
+      const bytes = new Uint8Array(png.length);
+      for (let i = 0; i < png.length; i += 1) bytes[i] = png.charCodeAt(i);
+      const header = pngHeaderDimensions(bytes);
+      if (!header || !pngIsComplete(bytes) || header.width !== s.width || header.height !== s.height) throw invalid();
+      snapshots[snapshotId] = { id: snapshotId, kind: s.kind, pngBytes: bytes.buffer, width: s.width, height: s.height };
+    }
+
+    presets.push({
+      id: candidate.id,
+      name: candidate.name,
+      createdAt: candidate.createdAt,
+      placements,
+      snapshots
+    });
+  }
+  return presets;
 }
 
 async function getPrefsRecord() {
@@ -396,7 +486,20 @@ export async function exportLibrary(): Promise<Blob> {
     ...asset,
     pngBytes: encodeBase64(asset.pngBytes)
   }));
-  return new Blob([JSON.stringify({ version: 1, signatures } satisfies ExportEnvelope, null, 2)], {
+  const prefs = await getPrefsRecord();
+  const placementPresets = (prefs.placementPresets ?? []).map((preset) => ({
+    id: preset.id,
+    name: preset.name,
+    createdAt: preset.createdAt,
+    placements: preset.placements.map((placement) => ({ ...placement })),
+    snapshots: Object.fromEntries(
+      Object.entries(preset.snapshots).map(([id, snapshot]) => [id, {
+        ...snapshot,
+        pngBytes: encodeBase64(snapshot.pngBytes)
+      }])
+    )
+  }));
+  return new Blob([JSON.stringify({ version: 2, signatures, placementPresets } satisfies ExportEnvelope, null, 2)], {
     type: 'application/json'
   });
 }
@@ -421,7 +524,7 @@ export function resetSignaturePrefsCache() {
   lastExportAtCache = null;
 }
 
-export async function importLibrary(file: File): Promise<{ added: number; skipped: number }> {
+export async function importLibrary(file: File): Promise<{ added: number; skipped: number; addedPresets: number }> {
   // Bound the work before reading: an oversized file is rejected on its size
   // alone, without parsing or decoding a byte of it.
   if (file.size > IMPORT_MAX_JSON_BYTES) {
@@ -435,7 +538,7 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
     throw new Error(STRINGS.errors['import-invalid']);
   }
 
-  const { assets, identicalDuplicates } = await validateImportEnvelope(payload);
+  const { assets, identicalDuplicates, presets } = await validateImportEnvelope(payload);
   const db = await getDb();
 
   if (!db) {
@@ -447,10 +550,11 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
     }
     const additions = assets.filter((asset) => !existing.has(asset.id));
     additions.forEach((asset) => memoryStore.signatures.set(asset.id, asset));
-    return { added: additions.length, skipped: identicalDuplicates + assets.length - additions.length };
+    const addedPresets = applyPresetsToPrefs(presets, memoryStore.prefs);
+    return { added: additions.length, skipped: identicalDuplicates + assets.length - additions.length, addedPresets };
   }
 
-  const added = await withLibraryWrite(async () => {
+  const addedResult = await withLibraryWrite(async () => {
     const tx = db.transaction(['signatures', 'prefs'], 'readwrite');
     // A request can reject before execution reaches the final tx.done await.
     // Observe completion now, while preserving its rejection for that await.
@@ -469,14 +573,35 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
       await tx.objectStore('signatures').put(asset);
       added += 1;
     }
-    if (added > 0) {
+    if (added > 0 || presets.length > 0) {
       const prefs = (await tx.objectStore('prefs').get('prefs')) ?? { dateFormat: 'MMM d, yyyy' };
-      await tx.objectStore('prefs').put({ ...prefs, assetsAddedSinceExport: (prefs.assetsAddedSinceExport ?? 0) + added }, 'prefs');
+      const addedPresets = applyPresetsToPrefs(presets, prefs as Prefs);
+      await tx.objectStore('prefs').put({
+        ...prefs,
+        assetsAddedSinceExport: (prefs.assetsAddedSinceExport ?? 0) + added,
+        placementPresets: (prefs as Prefs).placementPresets
+      }, 'prefs');
+      await tx.done;
+      return { added, addedPresets };
     }
     await tx.done;
-    return added;
+    return { added, addedPresets: 0 };
   });
-  return { added, skipped: identicalDuplicates + assets.length - added };
+  return { added: addedResult.added, skipped: identicalDuplicates + assets.length - addedResult.added, addedPresets: addedResult.addedPresets };
+}
+
+/** Merges imported presets into a prefs record in place: replace-by-id, append
+ *  the rest, capped at MAX_PRESETS. Returns the number of newly added ones. */
+function applyPresetsToPrefs(presets: PlacementPreset[], prefs: Prefs): number {
+  const existing = prefs.placementPresets ?? [];
+  const byId = new Map(existing.map((preset) => [preset.id, preset]));
+  let addedPresets = 0;
+  for (const preset of presets) {
+    if (!byId.has(preset.id)) addedPresets += 1;
+    byId.set(preset.id, preset);
+  }
+  prefs.placementPresets = [...byId.values()].slice(-MAX_PRESETS);
+  return addedPresets;
 }
 
 export function isUsingMemoryStore() {
