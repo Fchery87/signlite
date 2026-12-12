@@ -102,3 +102,30 @@ describe('selected-element toolbar', () => {
     expect(sessionStoreTestHarness.getState().selectedPlacementId).toBeNull();
   });
 });
+
+describe('anchor toggle (ticket 06)', () => {
+  it('toggles a placement between fixed and last anchoring on multi-page documents', async () => {
+    await act(async () => {
+      sessionStoreTestHarness.setState({
+        session: {
+          id: 'toolbar-session', createdAt: 1, updatedAt: 1,
+          documents: [{ docId: 'toolbar-doc', fileName: 'lease.pdf', pdfBytes: new ArrayBuffer(0), pageCount: 5,
+            pageSizes: Array.from({ length: 5 }, () => ({ w: 612, h: 792 })),
+            placements: [{ id: 'date-last', type: 'date', pageIndex: 4, x: 0.1, y: 0.4, w: 0.25, h: 0.06, value: 'yyyy-MM-dd', anchor: 'last' } as Placement],
+            status: 'placed' }],
+          templatePlacements: [], signatureSnapshots: {}
+        },
+        selectedDocumentId: 'toolbar-doc', selectedPlacementId: 'date-last',
+        history: { past: [], future: [] }, mutationLock: null, mutationLease: null
+      });
+    });
+    await act(async () => { render(<SelectedElement element={{ ...placement, id: 'date-last', type: 'date', pageIndex: 4, anchor: 'last', value: 'yyyy-MM-dd' }} />); });
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Selected element' }));
+    const toggle = toolbar.getByRole('button', { name: 'Anchor: Last page' });
+    await act(async () => { fireEvent.click(toggle); });
+    expect(sessionStoreTestHarness.getState().session.documents[0]?.placements[0]?.anchor).toBe('fixed');
+    // The toolbar label derives from the placement: re-render with the stored anchor.
+    await act(async () => { render(<SelectedElement element={{ ...placement, id: 'date-last', type: 'date', pageIndex: 4, anchor: 'fixed', value: 'yyyy-MM-dd' }} />); });
+    expect(screen.getAllByRole('button', { name: 'Anchor: Page N' }).length).toBeGreaterThan(0);
+  });
+});

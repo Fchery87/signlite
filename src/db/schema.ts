@@ -44,6 +44,9 @@ export interface Placement {
    *  invalid falls back to the export attempt's instant. */
   dateISO?: string;
   fontSize?: number;
+  /** Batch anchoring: 'last' tracks the target document's final page when
+   *  placements are copied across a variable-length stack. */
+  anchor?: 'fixed' | 'last';
 }
 
 export interface SessionDocument {
@@ -84,6 +87,21 @@ export interface Prefs {
   /** Newly added signature assets since the last export-offer watermark; the
    *  backup reminder fires at 10. Absent in legacy prefs and read as 0. */
   assetsAddedSinceExport?: number;
+  /** Reusable named placement layouts (Placement Presets). Absent in legacy
+   *  prefs and read as an empty list; lives here so the database version
+   *  stays at 1 (owner decision, spec Open Question 1). */
+  placementPresets?: PlacementPreset[];
+}
+
+/** A saved layout: placements plus the snapshot pool they reference, so a
+ *  preset survives deletion of the source library items and re-interns fresh
+ *  snapshots into whichever session applies it. */
+export interface PlacementPreset {
+  id: string;
+  name: string;
+  createdAt: number;
+  placements: Placement[];
+  snapshots: SignatureSnapshotMap;
 }
 
 interface SignLiteDb extends DBSchema {

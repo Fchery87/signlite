@@ -1,4 +1,4 @@
-import type { Placement, SessionDocument, WorkSession } from '../db/schema';
+import type { Placement, PlacementPreset, SessionDocument, WorkSession } from '../db/schema';
 import { createSignatureSnapshot } from './signatureSnapshots';
 import { MAX_SESSION_BYTES, MAX_SESSION_FILES, MAX_SESSION_PAGES } from './sessionLimits';
 import { STRINGS } from './strings';
@@ -103,7 +103,7 @@ export type AddSignaturePlacementRequest = {
   placement: SignaturePlacementInput;
 };
 
-export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'dateISO' | 'fontSize'>>;
+export type PlacementChanges = Partial<Pick<Placement, 'pageIndex' | 'x' | 'y' | 'w' | 'h' | 'value' | 'dateISO' | 'anchor' | 'fontSize'>>;
 
 export type UpdatePlacementRequest = {
   docId: string;
@@ -546,6 +546,8 @@ export function pastePlacement(session: WorkSession, history: History, docId: st
 
 // ─── Revision-bound apply-to-all ─────────────────────────────────────
 
+export type AnchorMode = 'fixed' | 'last';
+
 export type ApplyToAllTargetPreview = {
   docId: string;
   fileName: string;
@@ -553,11 +555,20 @@ export type ApplyToAllTargetPreview = {
   overwritesPlacements: boolean;
   endsSignedState: boolean;
   needsReviewReason?: string;
+  /** Highest mapped page index for this target, for the preview table. */
+  mappedLastPage?: number;
 };
 
 export type ApplyToAllPreview = {
   revision: number;
   templateDocumentId: string;
+  anchorMode: AnchorMode;
+  targets: ApplyToAllTargetPreview[];
+};
+
+export type ApplyPresetPreview = {
+  revision: number;
+  presetId: string;
   targets: ApplyToAllTargetPreview[];
 };
 
@@ -717,17 +728,47 @@ export async function applySignatureToDocuments(
   return { ...complete, appliedDocIds, skipped: preview.skipped };
 }
 
-function templateMismatchReason(
-  templateDocument: SessionDocument,
+/** Derives a non-mutating preview bound to the caller's monotonic content revision. */
+/** Maps a template placement onto a target document. Returns null when the
+ *  placement cannot land (fixed-mode page overflow), which flags the target
+ *  for review instead of silently dropping ink onto a missing page. */
+function mappedPlacementPage(
+  placement: Placement,
+  sourceDocument: SessionDocument | null,
   targetDocument: SessionDocument,
-  templatePlacements: Placement[]
+  anchorMode: AnchorMode
+): number | null {
+  if (anchorMode === 'last') {
+    if (placement.anchor === 'last') return targetDocument.pageCount - 1;
+    if (sourceDocument && placement.pageIndex === sourceDocument.pageCount - 1) {
+      return targetDocument.pageCount - 1;
+    }
+    return Math.min(placement.pageIndex, targetDocument.pageCount - 1);
+  }
+  return placement.pageIndex < targetDocument.pageCount ? placement.pageIndex : null;
+}
+
+/** Mismatch evaluation over already-mapped placements: page overflow becomes
+ *  a review flag; aspect is checked per mapped page. A null source document
+ *  (presets carry no page sizes) skips the aspect check — placement boxes are
+ *  normalized and scale with any page geometry. */
+function mappedMismatchReason(
+  sourceDocument: SessionDocument | null,
+  targetDocument: SessionDocument,
+  templatePlacements: Placement[],
+  anchorMode: AnchorMode
 ): string | undefined {
-  if (templatePlacements.some((placement) => placement.pageIndex >= targetDocument.pageCount)) {
+  const mapped = templatePlacements.map((placement) => ({
+    placement,
+    pageIndex: mappedPlacementPage(placement, sourceDocument, targetDocument, anchorMode)
+  }));
+  if (mapped.some((entry) => entry.pageIndex === null)) {
     return STRINGS.batch.needsReviewMissingPage;
   }
-  const aspectMismatch = templatePlacements.some((placement) => {
-    const templatePage = templateDocument.pageSizes[placement.pageIndex];
-    const targetPage = targetDocument.pageSizes[placement.pageIndex];
+  if (!sourceDocument) return undefined;
+  const aspectMismatch = mapped.some(({ placement, pageIndex }) => {
+    const templatePage = sourceDocument.pageSizes[placement.pageIndex];
+    const targetPage = targetDocument.pageSizes[pageIndex!];
     if (!templatePage || !targetPage) return true;
     const templateAspect = templatePage.w / Math.max(templatePage.h, 1);
     const targetAspect = targetPage.w / Math.max(targetPage.h, 1);
@@ -736,11 +777,11 @@ function templateMismatchReason(
   return aspectMismatch ? STRINGS.batch.needsReviewAspect : undefined;
 }
 
-/** Derives a non-mutating preview bound to the caller's monotonic content revision. */
 export function previewApplyToAll(
   session: WorkSession,
   revision: number,
-  sourceDocId: string
+  sourceDocId: string,
+  anchorMode: AnchorMode = 'fixed'
 ): ApplyToAllPreview | null {
   const templateDocument = session.documents.find((document) => document.docId === sourceDocId);
   const targets = session.documents.filter((document) => document.docId !== sourceDocId);
@@ -749,21 +790,29 @@ export function previewApplyToAll(
   return {
     revision,
     templateDocumentId: sourceDocId,
+    anchorMode,
     targets: targets.map((document) => {
-      const needsReviewReason = templateMismatchReason(templateDocument, document, templateDocument.placements);
+      const needsReviewReason = mappedMismatchReason(templateDocument, document, templateDocument.placements, anchorMode);
+      const mappedPages = templateDocument.placements
+        .map((placement) => mappedPlacementPage(placement, templateDocument, document, anchorMode))
+        .filter((page): page is number => page !== null);
+      const mappedLastPage = mappedPages.length > 0 ? Math.max(...mappedPages) : undefined;
       return {
         docId: document.docId,
         fileName: document.fileName,
         compatible: !needsReviewReason,
         overwritesPlacements: !needsReviewReason && document.placements.length > 0,
         endsSignedState: !needsReviewReason && document.status === 'signed',
-        needsReviewReason
+        needsReviewReason,
+        mappedLastPage
       };
     })
   };
 }
 
-/** Confirms exactly the previewed revision as one atomic editor transition. */
+/** Confirms exactly the previewed revision as one atomic editor transition.
+ *  Placement pages are resolved from the preview's anchor mode at this point,
+ *  so the flatten worker still receives concrete page indexes. */
 export function confirmApplyToAll(
   state: WorkSessionEditorState,
   currentRevision: number,
@@ -794,13 +843,16 @@ export function confirmApplyToAll(
     if (document.docId === sourceDocId) return document;
     const target = preview.targets[targetIndex]!;
     targetIndex += 1;
-    const currentReason = templateMismatchReason(templateDocument, document, templateDocument.placements);
+    const currentReason = mappedMismatchReason(templateDocument, document, templateDocument.placements, preview.anchorMode);
     if (currentReason || target.needsReviewReason) {
       needsReviewDocIds.push(document.docId);
       return { ...document, needsReviewReason: currentReason ?? target.needsReviewReason };
     }
     appliedDocIds.push(document.docId);
-    const placements = templateDocument.placements.map(clonePlacement);
+    const placements = templateDocument.placements.map((placement) => ({
+      ...clonePlacement(placement),
+      pageIndex: mappedPlacementPage(placement, templateDocument, document, preview.anchorMode)!
+    }));
     return {
       ...document,
       placements,
@@ -814,6 +866,113 @@ export function confirmApplyToAll(
     updatedAt: Date.now(),
     documents,
     templatePlacements: syncTemplatePlacements(documents)
+  };
+  const complete = completeState(
+    session,
+    pushHistoryEntry(state.history, state.session),
+    state.selectedDocumentId,
+    state.selectedPlacementId,
+    state.copiedPlacement
+  );
+  return { ...complete, appliedDocIds, needsReviewDocIds };
+}
+
+// ─── Placement Presets (ticket 06) ──────────────────────────────────────────
+
+export function previewApplyPreset(
+  session: WorkSession,
+  revision: number,
+  preset: PlacementPreset,
+  docIds: readonly string[],
+  anchorMode: AnchorMode
+): ApplyPresetPreview | null {
+  if (preset.placements.length === 0 || docIds.length === 0) return null;
+  const requested = new Set(docIds);
+  const targets = session.documents.filter((document) => requested.has(document.docId));
+  if (targets.length === 0) return null;
+
+  return {
+    revision,
+    presetId: preset.id,
+    targets: targets.map((document) => {
+      const needsReviewReason = mappedMismatchReason(null, document, preset.placements, anchorMode);
+      const mappedPages = preset.placements
+        .map((placement) => mappedPlacementPage(placement, null, document, anchorMode))
+        .filter((page): page is number => page !== null);
+      const mappedLastPage = mappedPages.length > 0 ? Math.max(...mappedPages) : undefined;
+      return {
+        docId: document.docId,
+        fileName: document.fileName,
+        compatible: !needsReviewReason,
+        overwritesPlacements: !needsReviewReason && document.placements.length > 0,
+        endsSignedState: !needsReviewReason && document.status === 'signed',
+        needsReviewReason,
+        mappedLastPage
+      };
+    })
+  };
+}
+
+/** Applies a preset to the previewed targets as one atomic transition: the
+ *  preset-owned snapshots are re-interned into the session pool (content-
+ *  addressed ids merge cleanly), and pages resolve through the anchor mode so
+ *  the flatten worker still receives concrete page indexes. */
+export function confirmApplyPreset(
+  state: WorkSessionEditorState,
+  currentRevision: number,
+  preset: PlacementPreset,
+  docIds: readonly string[],
+  anchorMode: AnchorMode,
+  preview: ApplyPresetPreview
+): ApplyToAllResult {
+  if (preview.revision !== currentRevision || preview.presetId !== preset.id) {
+    return { ok: false, error: { reason: 'stale-preview', message: 'The Work Session changed after this preview' } };
+  }
+  const requested = new Set(docIds);
+  const missingSnapshot = preset.placements.find((placement) => placement.snapshotId && !preset.snapshots[placement.snapshotId]);
+  if (missingSnapshot) {
+    return { ok: false, error: { reason: 'missing-snapshot', message: STRINGS.preset.missingSnapshot } };
+  }
+  if (preview.targets.length !== requested.size
+      || preview.targets.some((target) => !requested.has(target.docId))
+      || state.session.documents.some((document) => requested.has(document.docId)
+        && !preview.targets.some((target) => target.docId === document.docId))) {
+    return { ok: false, error: { reason: 'stale-preview', message: 'The target cohort changed after this preview' } };
+  }
+
+  const appliedDocIds: string[] = [];
+  const needsReviewDocIds: string[] = [];
+  const signatureSnapshots = { ...(state.session.signatureSnapshots ?? {}) };
+  const documents = state.session.documents.map((document) => {
+    if (!requested.has(document.docId)) return document;
+    const target = preview.targets.find((entry) => entry.docId === document.docId)!;
+    const currentReason = mappedMismatchReason(null, document, preset.placements, anchorMode);
+    if (currentReason || target.needsReviewReason) {
+      needsReviewDocIds.push(document.docId);
+      return { ...document, needsReviewReason: currentReason ?? target.needsReviewReason };
+    }
+    appliedDocIds.push(document.docId);
+    for (const snapshot of Object.values(preset.snapshots)) {
+      if (!signatureSnapshots[snapshot.id]) signatureSnapshots[snapshot.id] = { ...snapshot };
+    }
+    const placements = preset.placements.map((placement) => ({
+      ...clonePlacement(placement),
+      pageIndex: mappedPlacementPage(placement, null, document, anchorMode)!
+    }));
+    return {
+      ...document,
+      placements,
+      status: 'placed' as const,
+      batchError: undefined,
+      needsReviewReason: undefined
+    };
+  });
+  const session = {
+    ...state.session,
+    updatedAt: Date.now(),
+    documents,
+    templatePlacements: syncTemplatePlacements(documents),
+    signatureSnapshots
   };
   const complete = completeState(
     session,

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SessionDocument } from '../../db/schema';
+import type { PlacementPreset, SessionDocument } from '../../db/schema';
+import { listPresets, savePreset } from '../../lib/presets';
 import { STRINGS } from '../../lib/strings';
 import { EXPORT_POLICY_DISCLOSURE } from '../../lib/productPolicy';
 import { selectEditingBlocked, useSessionStore } from '../../stores/session';
 import { useBatchDownload } from '../batch/useBatchDownload';
 import { Button, Modal, isAnyModalOpen } from '../ui';
 import { SignatureDock } from './SignatureDock';
+import { PresetDock } from './PresetDock';
 import { TemplateApplyDialog } from './TemplateApplyDialog';
 import { useSignatureAssets } from './useSignatureAssets';
 
@@ -61,11 +63,53 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const previewApplyPreset = useSessionStore((state) => state.previewApplyPreset);
+  const applyPreset = useSessionStore((state) => state.applyPreset);
+  const sessionSnapshots = useSessionStore((state) => state.session.signatureSnapshots ?? {});
+  const [presets, setPresets] = useState<PlacementPreset[]>([]);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [presetRefreshKey, setPresetRefreshKey] = useState(0);
+
+  useEffect(() => {
+    void listPresets().then(setPresets);
+  }, [presetRefreshKey]);
+
+  const applyPresetToTargets = (preset: PlacementPreset) => {
+    const docIds = selectedDocuments.length > 0
+      ? selectedDocuments.map((document) => document.docId)
+      : documents.map((document) => document.docId);
+    const preview = previewApplyPreset(preset, docIds, 'last');
+    if (!preview) return;
+    const result = applyPreset(preset, docIds, 'last', preview);
+    if (!result.ok) {
+      onToast(result.error === 'stale-preview' ? STRINGS.batch.stalePreview : STRINGS.editor.placementFailed);
+      return;
+    }
+    onToast(STRINGS.queue.presetApplied(result.appliedDocIds.length));
+  };
+
+  const savePresetLayout = async (name: string, sourceDocId: string) => {
+    const source = documents.find((document) => document.docId === sourceDocId);
+    if (!source || source.placements.length === 0) {
+      onToast(STRINGS.queue.presetsEmpty);
+      return;
+    }
+    try {
+      await savePreset(name, source.placements, sessionSnapshots);
+      setPresetRefreshKey((key) => key + 1);
+      onToast(STRINGS.queue.presetSaved);
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : STRINGS.editor.placementFailed);
+    }
+  };
   const [applyOpen, setApplyOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const [draggedDocId, setDraggedDocId] = useState<string | null>(null);
   const [actionDocId, setActionDocId] = useState<string | null>(null);
   const [templateSourceId, setTemplateSourceId] = useState<string | null>(null);
+  // The workflow strip promotes the first document that already carries
+  // placements: copying spreads that layout across the stack.
+  const workflowSource = documents.find((document) => document.placements.length > 0) ?? null;
   const reorderRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const reviewCount = useMemo(() => documents.filter(needsReview).length, [documents]);
@@ -207,6 +251,18 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
               </Button>
             </div>
           </div>
+
+          {workflowSource ? (
+            <div className="border-b border-line border-l-4 border-l-accent bg-surface-alt px-5 py-3" data-testid="batch-workflow-strip">
+              <p className="text-kicker uppercase text-quiet">{STRINGS.queue.workflowStripTitle}</p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body text-ink">{STRINGS.queue.workflowStrip}</p>
+                <Button onClick={() => setTemplateSourceId(workflowSource.docId)}>
+                  {STRINGS.queue.copyFromSource(workflowSource.fileName)}
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
             <div className="flex gap-1 bg-sunken p-0.5" role="group" aria-label="Filter documents">
@@ -363,6 +419,16 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
                       </td>
                       <td className="py-3 pr-2 sm:pr-5">
                         <div className="flex items-center justify-end gap-0.5">
+                          {document.placements.length > 0 ? (
+                            <Button
+                              variant="ghost"
+                              className="hidden px-1.5 text-caption font-medium text-ink sm:inline-flex"
+                              disabled={mutationLocked}
+                              onClick={() => setTemplateSourceId(document.docId)}
+                            >
+                              {STRINGS.queue.copyToAll}
+                            </Button>
+                          ) : null}
                           <Button
                             variant="ghost"
                             className="hidden px-1.5 text-caption font-medium text-ink sm:inline-flex"
@@ -400,6 +466,16 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
             onRefresh={refreshSignatures}
             onToast={onToast}
           />
+          <PresetDock
+            onToast={onToast}
+            onApply={applyPresetToTargets}
+            applyLabel={selectedDocuments.length > 0 ? STRINGS.queue.presetApplySelected : STRINGS.queue.presetApplyAll}
+            canApply={!mutationLocked}
+            refreshKey={presetRefreshKey}
+            onSave={(name, sourceDocId) => void savePresetLayout(name, sourceDocId)}
+            saveDocId={workflowSource?.docId ?? undefined}
+            saveDisabled={mutationLocked}
+          />
           <div className="surface-card p-4">
             <p className="text-body font-medium text-ink">{STRINGS.queue.localOnly}</p>
             <p className="mt-1 text-caption leading-5 text-quiet">{STRINGS.queue.localNote}</p>
@@ -414,6 +490,34 @@ export function DocumentQueue({ onToast }: { onToast: (message: string) => void 
           <p className="mr-auto text-body text-white/75">
             <span className="font-medium text-white">{STRINGS.queue.selected(selectedDocuments.length)}</span>
           </p>
+          {presets.length > 0 ? (
+            <label className="flex items-center gap-1 text-caption text-white/75">
+              <span className="sr-only">{STRINGS.queue.presetsTitle}</span>
+              <select
+                aria-label={STRINGS.queue.presetsTitle}
+                value={selectedPresetId}
+                onChange={(event) => setSelectedPresetId(event.target.value)}
+                className="focus-ring h-8 rounded-sm border border-white/25 bg-white/10 px-1.5 text-caption text-white"
+              >
+                <option value="">{STRINGS.queue.presetsTitle}</option>
+                {presets.map((preset) => (
+                  <option key={preset.id} value={preset.id} className="text-ink">{preset.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <Button
+            variant="secondary"
+            disabled={!selectedPresetId || mutationLocked}
+            onClick={() => {
+              const preset = presets.find((item) => item.id === selectedPresetId);
+              if (!preset) return;
+              applyPresetToTargets(preset);
+              setSelected(new Set());
+            }}
+          >
+            {STRINGS.queue.applyPresetToSelected}
+          </Button>
           <Button
             variant="secondary"
             disabled={!signature || signatureTargets.length === 0 || mutationLocked || applying}

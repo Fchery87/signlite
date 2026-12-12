@@ -21,6 +21,12 @@ export type SignliteErrorCode =
 
 export const STRINGS = {
   appName: 'SignLite',
+  preset: {
+    invalidName: 'Preset name must be 1-100 characters.',
+    tooManyPlacements: 'Presets hold up to 100 placements.',
+    tooManyPresets: 'Up to 50 presets are kept. Delete one to save another.',
+    missingSnapshot: 'A signature in this layout is no longer available.'
+  },
   privacy: {
     chip: '0 network requests · Offline ready',
     modalTitle: 'Zero-Network Verification',
@@ -116,6 +122,9 @@ export const STRINGS = {
     dateFieldLabel: 'Effective date',
     textAreaLabel: 'Element text',
     deselect: 'Deselect',
+    anchorLastShort: 'Anchor: Last page',
+    anchorFixedShort: 'Anchor: Page N',
+    anchorLastTag: 'Last',
     placeArmed: (label: string) => `Click a page to place your ${label.toLowerCase()}.`,
     downloading: 'Downloading…',
     downloadSuccess: (fileName: string) => `Done. Downloaded ${fileName}.`,
@@ -304,7 +313,29 @@ export const STRINGS = {
     upload: 'Upload',
     localOnly: 'Local only',
     localNote: 'Files stay on this device.',
-    existingSignatureTag: 'Existing digital signature'
+    existingSignatureTag: 'Existing digital signature',
+    workflowStrip: '1. Place elements on one doc → 2. Copy placements to stack → 3. Download signed ZIP',
+    workflowStripTitle: 'Batch signing workflow',
+    copyToAll: 'Copy to all',
+    copyFromSource: (fileName: string) => `Copy placements from ${fileName} to all`,
+    anchorLast: 'Anchor to Last Page',
+    anchorFixed: 'Exact Page #',
+    anchorHint: "Last Page tracks each document's final page. Exact Page # keeps the source page and flags shorter documents for review.",
+    targetPageLabel: 'Target page',
+    targetPageLast: (pageCount: number) => `Page ${pageCount} (last)`,
+    saveLayout: 'Save layout as reusable preset',
+    presetNamePlaceholder: 'Preset name',
+    presetSaved: 'Preset saved.',
+    presetApplyAll: 'Apply to all',
+    presetApplySelected: 'Apply to selected',
+    presetApplied: (count: number) => `Preset applied to ${count} document${count === 1 ? '' : 's'}.`,
+    presetDeleted: 'Preset deleted.',
+    presetRenamed: 'Preset renamed.',
+    presetRename: 'Rename preset',
+    presetsTitle: 'Placement presets',
+    presetsEmpty: 'No saved layouts yet. Place elements on a document, then save the layout.',
+    presetPlacements: (count: number) => `${count} placement${count === 1 ? '' : 's'}`,
+    applyPresetToSelected: 'Apply preset',
   },
   announcements: {
     placedOnPage: (label: string, pageNumber: number) => `${label} placed on page ${pageNumber}.`

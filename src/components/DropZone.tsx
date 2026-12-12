@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SessionDocument } from '../db/schema';
+import type { PlacementPreset, SessionDocument } from '../db/schema';
 import { STRINGS } from '../lib/strings';
 import { COMMIT_REFUSALS, createSessionDocument, getFileValidationError, REJECTION_REASONS } from '../lib/files';
 import type { IntakeCommitOutcome } from '../stores/session';
+import { selectEditingBlocked, useSessionStore } from '../stores/session';
 import type { RuntimeState } from '../pdf/runtime';
 import { Button } from './ui';
+import { PresetDock } from './queue/PresetDock';
 
 type IntakeItem =
   | { id: string; fileName: string; status: 'awaiting-runtime' }
@@ -184,10 +186,23 @@ export function DropZone({
 
   const hasHeldIntakes = runtimeStatus === 'failed' && heldIntakes.current.length > 0;
 
+  const documentCount = useSessionStore((state) => state.session.documents.length);
+  const previewApplyPreset = useSessionStore((state) => state.previewApplyPreset);
+  const applyPreset = useSessionStore((state) => state.applyPreset);
+  const mutationLocked = useSessionStore(selectEditingBlocked);
+  const sessionDocuments = useSessionStore((state) => state.session.documents);
+
+  const applyPresetFromDock = (preset: PlacementPreset) => {
+    if (mutationLocked) return;
+    const docIds = sessionDocuments.map((document) => document.docId);
+    const preview = previewApplyPreset(preset, docIds, 'last');
+    if (!preview) return;
+    applyPreset(preset, docIds, 'last', preview);
+  };
+
   return (
     <section
-      className="flex flex-1 items-center justify-center p-6"
-      onDragEnter={(event) => {
+      className="flex flex-1 items-center justify-center p-6"      onDragEnter={(event) => {
         event.preventDefault();
         setIsDragging(true);
       }}
@@ -254,6 +269,18 @@ export function DropZone({
             ) : null}
           </div>
         )}
+        <div className="mx-auto mt-8 grid w-full gap-4 text-left sm:grid-cols-2">
+          <div className="surface-card p-4">
+            <p className="text-body font-medium text-ink">{STRINGS.library.title}</p>
+            <p className="mt-1 text-caption leading-5 text-quiet">{STRINGS.library.storedLocal}</p>
+          </div>
+          <PresetDock
+            onToast={onToast}
+            onApply={applyPresetFromDock}
+            applyLabel={STRINGS.queue.presetApplyAll}
+            canApply={documentCount > 0}
+          />
+        </div>
       </div>
     </section>
   );
